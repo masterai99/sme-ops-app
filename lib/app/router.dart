@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,23 +14,40 @@ import '../modules/schedule/schedule_page.dart';
 import 'login_page.dart';
 import 'shell_page.dart';
 
+/// 讓 GoRouter 在登入狀態變動時重新評估 redirect。
+///
+/// **沒有這個東西的話 App 會永遠卡在啟動畫面。** redirect 內是 `ref.read`，
+/// 不會訂閱；啟動時身分還在讀取 → 導去 /splash → 讀完之後沒有任何事件
+/// 觸發 redirect 再跑一次 → 就停在轉圈那裡。手機讀取快時可能剛好搶在第一次
+/// redirect 前完成而看不出來，但那是運氣，不是正確。
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Ref ref) {
+    ref.listen<AsyncValue<String?>>(
+      lineUserIdProvider,
+      (_, __) => notifyListeners(),
+    );
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/clock',
+    refreshListenable: _AuthRefresh(ref),
     redirect: (context, state) {
       final session = ref.read(lineUserIdProvider);
+      final atSplash = state.matchedLocation == '/splash';
+      final atLogin = state.matchedLocation == '/login';
+
+      // 讀不到本機身分（Keystore 壞掉、權限被拒）→ 當成未登入進登入頁，
+      // 不要卡在啟動畫面。登入頁至少還有路可走。
+      if (session.hasError) return atLogin ? null : '/login';
 
       // 身分還在讀取 → 停在啟動畫面，避免閃一下登入頁
-      if (session.isLoading) {
-        return state.matchedLocation == '/splash' ? null : '/splash';
-      }
+      if (session.isLoading) return atSplash ? null : '/splash';
 
       final signedIn = (session.value ?? '').isNotEmpty;
-      final atAuthPage =
-          state.matchedLocation == '/login' || state.matchedLocation == '/splash';
-
-      if (!signedIn) return atAuthPage && state.matchedLocation == '/login' ? null : '/login';
-      if (atAuthPage) return '/clock';
+      if (!signedIn) return atLogin ? null : '/login';
+      if (atSplash || atLogin) return '/clock';
       return null;
     },
     routes: [
@@ -48,14 +67,69 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _SplashPage extends StatelessWidget {
+/// 啟動畫面。
+///
+/// 正常情況只閃一下。但讀取本機身分若異常久，一個沒有盡頭的轉圈等同於白屏 ——
+/// 使用者不知道是壞了還是在等。超過幾秒就給出說明與出路。
+class _SplashPage extends StatefulWidget {
   const _SplashPage();
 
   @override
+  State<_SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<_SplashPage> {
+  bool _slow = false;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
-        child: CircularProgressIndicator(),
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              if (_slow) ...[
+                const SizedBox(height: Gap.lg),
+                const Text('讀取登入狀態比預期久',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text)),
+                const SizedBox(height: Gap.xs),
+                const Text('可以改用 LINE 重新登入',
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                const SizedBox(height: Gap.lg),
+                SizedBox(
+                  height: kTouchMin,
+                  child: FilledButton(
+                    onPressed: () => context.go('/login'),
+                    child: const Text('前往登入'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

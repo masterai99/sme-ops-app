@@ -27,9 +27,24 @@ class SessionStore {
         ),
       );
 
-  Future<String?> readLineUserId() => _storage.read(key: _kLineUserId);
+  /// 讀取已登入的身分。
+  ///
+  /// 加逾時是因為 Android Keystore 並非總是可靠 —— 部分機型、模擬器、
+  /// 系統更新後的首次開機都可能讓它卡住不回。沒有逾時的話整個 App 會停在
+  /// 啟動畫面而使用者沒有任何出路。讀不到就當成未登入，至少還能重新登入。
+  Future<String?> readLineUserId() => _read(_kLineUserId);
 
-  Future<String?> readDisplayName() => _storage.read(key: _kDisplayName);
+  Future<String?> readDisplayName() => _read(_kDisplayName);
+
+  Future<String?> _read(String key) async {
+    try {
+      return await _storage.read(key: key).timeout(_readTimeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _readTimeout = Duration(seconds: 5);
 
   Future<void> save({required String lineUserId, String? displayName}) async {
     await _storage.write(key: _kLineUserId, value: lineUserId);
