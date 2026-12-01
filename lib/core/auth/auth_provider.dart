@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/api.dart';
+import '../data/clock_api.dart';
 import 'session_store.dart';
 
 final sessionStoreProvider = Provider<SessionStore>((_) => SessionStore.standard());
@@ -22,6 +23,16 @@ final meProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   final api = ref.watch(apiProvider);
   if (api == null) return null;
   return api.me();
+});
+
+/// 打卡專用存取層（走 `clock-in` Edge Function，不是 RPC）。
+///
+/// 後端以 line_user_id 認人，employee 名稱只是備援比對路徑，沒載到也能打。
+final clockApiProvider = Provider<ClockApi?>((ref) {
+  final id = ref.watch(lineUserIdProvider).value;
+  if (id == null || id.isEmpty) return null;
+  final me = ref.watch(meProvider).value;
+  return ClockApi(lineUserId: id, employeeName: me?['name'] as String?);
 });
 
 /// 登入／登出動作。

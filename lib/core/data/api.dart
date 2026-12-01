@@ -24,44 +24,84 @@ class Api {
   }
 
   // ── 打卡 ───────────────────────────────────────────────────────────
-  /// 今日打卡狀態（上下班時間、排班、門市）。
-  Future<Map<String, dynamic>?> todayAttendance() async {
-    final r = await _rpc('liff_get_today_attendance');
-    return r is Map<String, dynamic> ? r : null;
+  /// 出勤「工作日」：凌晨 6 點前算前一天。
+  ///
+  /// 夜班跨午夜，若用日曆日查，午夜後會查不到那筆已開的上班卡，畫面會誤顯示
+  /// 「上班打卡」，使用者按下去就生出一筆空紀錄。與 LIFF `Clock.jsx#workDay`
+  /// 同一套；6 點這個界線後端也可由 `organizations.settings.day_boundary_hour`
+  /// 調整，此處取預設值即可（判錯只影響畫面，實際歸屬仍由後端決定）。
+  static String workDay([DateTime? now]) {
+    final tw = (now ?? DateTime.now().toUtc())
+        .toUtc()
+        .add(const Duration(hours: 8));
+    final d = tw.hour < 6 ? tw.subtract(const Duration(days: 1)) : tw;
+    return '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+  }
+
+  /// 今日打卡紀錄。
+  ///
+  /// `liff_get_today_attendance` 是 `RETURNS SETOF attendance_records`，
+  /// 回傳陣列而非單一物件；沒打卡的日子是空陣列。
+  Future<Map<String, dynamic>?> todayAttendance({String? date}) async {
+    final r = await _rpc('liff_get_today_attendance', {
+      'p_date': date ?? workDay(),
+    });
+    if (r is List && r.isNotEmpty && r.first is Map) {
+      return Map<String, dynamic>.from(r.first as Map);
+    }
+    return null;
   }
 
   /// 可打卡的門市清單（含座標與允許半徑）。
-  Future<List<dynamic>> clockStores() async {
-    final r = await _rpc('liff_get_stores_for_employee');
+  ///
+  /// 這支收的是 `p_employee_id`，不是 `p_line_user_id` —— 不能走 [_rpc]。
+  Future<List<dynamic>> clockStores(int employeeId) async {
+    final r = await _db.rpc('liff_get_stores_for_employee',
+        params: {'p_employee_id': employeeId});
     return r is List ? r : const [];
   }
 
   // ── 班表 ───────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>?> myScheduleMonth(String ym) async {
-    final r = await _rpc('liff_get_my_schedule_month', {'p_month': ym});
-    return r is Map<String, dynamic> ? r : null;
+  /// 某月班表。參數名是 `p_year_month`（YYYY-MM），且為 `RETURNS TABLE` → 陣列。
+  Future<List<Map<String, dynamic>>> myScheduleMonth(String yearMonth) async {
+    final r = await _rpc('liff_get_my_schedule_month', {
+      'p_year_month': yearMonth,
+    });
+    return _rows(r);
   }
 
   // ── 請假 ───────────────────────────────────────────────────────────
-  Future<List<dynamic>> myLeaves() async {
-    final r = await _rpc('liff_list_leave_requests');
-    return r is List ? r : const [];
+  Future<List<Map<String, dynamic>>> myLeaves() async {
+    return _rows(await _rpc('liff_list_leave_requests'));
   }
 
-  Future<Map<String, dynamic>?> myLeaveBalances() async {
-    final r = await _rpc('liff_get_my_leave_balances');
-    return r is Map<String, dynamic> ? r : null;
+  /// 假別餘額。`RETURNS TABLE` → 陣列，一個假別一列。
+  Future<List<Map<String, dynamic>>> myLeaveBalances() async {
+    return _rows(await _rpc('liff_get_my_leave_balances'));
   }
 
   // ── 簽核 ───────────────────────────────────────────────────────────
+  /// 待簽核。這支是 `json_build_object`，回物件（內含各類單據的桶）。
   Future<Map<String, dynamic>?> pendingApprovals() async {
     final r = await _rpc('liff_list_pending_approvals');
-    return r is Map<String, dynamic> ? r : null;
+    return r is Map ? Map<String, dynamic>.from(r) : null;
   }
 
   // ── 薪資 ───────────────────────────────────────────────────────────
-  Future<List<dynamic>> myPayrollRecords() async {
-    final r = await _rpc('liff_get_my_payroll_records');
-    return r is List ? r : const [];
+  Future<List<Map<String, dynamic>>> myPayrollRecords({int limit = 12}) async {
+    return _rows(await _rpc('liff_get_my_payroll_records', {
+      'p_limit': limit,
+    }));
+  }
+
+  /// RPC 回傳的列陣列統一轉型；非陣列（含 null）一律視為空，不讓型別錯誤傳到畫面。
+  static List<Map<String, dynamic>> _rows(dynamic r) {
+    if (r is! List) return const [];
+    return r
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
   }
 }

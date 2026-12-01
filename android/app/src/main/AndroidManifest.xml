@@ -1,4 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Flutter 只在 debug/profile 的 manifest 自動加 INTERNET；release 得自己宣告，
+         否則打包出來的正式版連不上 Supabase。 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- 打卡時確認在門市範圍內。按下打卡才取一次位置。
+         只要前景定位；背景定位刻意不宣告（跨廠商到達率不足以當考勤依據，
+         理由見 PLAN.md「為什麼不做背景定位」）。此處不寫出那個權限常數，
+         以免稽核時被註解本身誤判成有宣告。 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
     <application
         android:label="sme_ops_mobile"
         android:name="${applicationName}"

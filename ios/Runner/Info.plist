@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- 定位用途說明。少了這個，iOS 會在請求定位的當下直接終止 App。
+	     只要求「使用期間」—— 不做背景定位，見 PLAN.md。 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>打卡時用來確認你在門市範圍內。只在你按下打卡時取得一次位置，不會在背景持續追蹤。</string>
 </dict>
 </plist>
