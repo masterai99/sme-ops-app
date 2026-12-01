@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/api.dart';
+import '../data/approval_api.dart';
 import '../data/clock_api.dart';
 import 'line_login.dart';
 import 'session_store.dart';
@@ -24,6 +25,18 @@ final meProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   final api = ref.watch(apiProvider);
   if (api == null) return null;
   return api.me();
+});
+
+/// 待簽核存取層。
+///
+/// 其中兩類單據（HR 異動、自訂表單）的 RPC 收的是簽核人 employee id 而非
+/// line_user_id，所以要等 [meProvider] 載到才完整 —— 在那之前仍可讀清單，
+/// 只有那兩類的簽核動作會擋下並提示。
+final approvalApiProvider = Provider<ApprovalApi?>((ref) {
+  final id = ref.watch(lineUserIdProvider).value;
+  if (id == null || id.isEmpty) return null;
+  final me = ref.watch(meProvider).value;
+  return ApprovalApi(id, employeeId: (me?['id'] as num?)?.toInt());
 });
 
 /// 打卡專用存取層（走 `clock-in` Edge Function，不是 RPC）。
