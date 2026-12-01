@@ -19,7 +19,8 @@ android {
         applicationId = "com.smeops.hr"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // LINE SDK 要求 24 以上（Android 7.0）；不能用 flutter.minSdkVersion 的預設值
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

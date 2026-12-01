@@ -143,13 +143,24 @@ Edge Function 以**伺服器收到請求的時間**寫入打卡時間，補送�
 - [x] 打卡閉環：定位 → 送出 → 後端判定分流 → 震動回饋
 - [x] 定位權限宣告（Android manifest + iOS Info.plist；少了 iOS 的會當場閃退）
 - [x] 失敗路徑的單元測試（照後端實際回應格式寫，後端改了會先紅）
-- [ ] LINE 原生登入（`flutter_line_sdk`）—— 目前靠手動存入的 line_user_id
+- [x] LINE 原生登入（`flutter_line_sdk`）—— **沿用 LIFF 既有的 LINE Login channel
+      `2012816064`**（LIFF ID 的前半段就是它）。不可另開：LINE 的 user ID 綁 provider，
+      換 provider 會讓 `employee_line_accounts` 既有綁定全部對不上。
+      登入後還要向後端確認綁得到員工才算成功，否則會存進一個查無資料的身分。
 - [ ] 離線佇列（需先解決上述補送時間偏差）
 - [ ] 班表、出勤紀錄
 - [ ] 請假、加班、補打卡、排休
 - [ ] 薪資袋（生物辨識解鎖）
 - [ ] 推播（FCM）
-- [ ] 多語言（中／英／越，沿用 LIFF 的 185 筆字典）
+- [ ] 多語言（中／英／越，沿用 LIFF 字典 520 筆 + patterns 樣式層）
+
+### 平台門檻（LINE SDK 要求，已套用）
+- Android `minSdk 24`（Android 7.0）
+- iOS 部署目標 `15.0` —— 等於 iPhone 6s 以後都支援，只排除 iPhone 6 及更舊的機型
+- iOS `Info.plist` 需 `CFBundleURLTypes`（授權完跳回 App）與
+  `LSApplicationQueriesSchemes: lineauth2`（喚起 LINE）。缺一就會卡在 LINE 回不來。
+- LINE Login channel 的 App 設定要填 iOS bundle ID、Android 套件名與**簽章指紋**。
+  debug 與 release 的指紋不同，兩組都要加（欄位可填多組）。
 
 ### v2 — 一般員工功能
 ### v3 — 主管功能

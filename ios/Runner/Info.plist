@@ -71,5 +71,23 @@
 	     只要求「使用期間」—— 不做背景定位，見 PLAN.md。 -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>打卡時用來確認你在門市範圍內。只在你按下打卡時取得一次位置，不會在背景持續追蹤。</string>
+	<!-- LINE 登入用。前者是 LINE 授權完要跳回本 App 的 URL scheme，
+	     後者是本 App 要喚起 LINE 必須先宣告的 scheme（iOS 9 起的白名單規定）。
+	     兩者缺一，登入就會卡在 LINE 那邊回不來。 -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>line3rdp.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>lineauth2</string>
+	</array>
 </dict>
 </plist>

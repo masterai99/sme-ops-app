@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/api.dart';
 import '../data/clock_api.dart';
+import 'line_login.dart';
 import 'session_store.dart';
 
 final sessionStoreProvider = Provider<SessionStore>((_) => SessionStore.standard());
@@ -48,7 +49,12 @@ class AuthController {
     _ref.invalidate(lineUserIdProvider);
   }
 
+  /// 登出。
+  ///
+  /// 本機身分與 LINE 的 token 都要清。只清本機的話，下次按「使用 LINE 登入」
+  /// 會直接沿用同一個已授權帳號 —— 想換人登入的人會以為按了沒反應。
   Future<void> signOut() async {
+    await const LineLogin().logout();
     await _ref.read(sessionStoreProvider).clear();
     _ref.invalidate(lineUserIdProvider);
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/router.dart';
+import 'core/auth/line_login.dart';
 import 'core/theme/app_theme.dart';
 
 /// Supabase 連線資訊以 --dart-define 帶入，不寫進版控。
@@ -22,6 +23,14 @@ Future<void> main() async {
   }
 
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
+  // 先初始化 LINE SDK，按下登入才不用等。失敗不擋啟動 —— 已登入的人
+  // 本來就不經過登入頁，為了這個白畫面反而更糟；真正按登入時還會再試一次。
+  try {
+    await LineLogin.setup();
+  } catch (_) {
+    /* 登入頁按下去時會重試並顯示具體原因 */
+  }
 
   runApp(const ProviderScope(child: SmeOpsApp()));
 }
