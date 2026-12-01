@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/approval_api.dart';
 import '../data/clock_api.dart';
 import 'line_login.dart';
+import 'permissions.dart';
 import 'session_store.dart';
 
 final sessionStoreProvider = Provider<SessionStore>((_) => SessionStore.standard());
@@ -25,6 +26,20 @@ final meProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   final api = ref.watch(apiProvider);
   if (api == null) return null;
   return api.me();
+});
+
+/// 目前登入者生效的權限碼。導覽與功能入口一律由它決定。
+///
+/// 失敗時回空集合而非拋錯 —— 權限讀不到就少顯示幾個入口，
+/// 不該讓整個 App 打不開。
+final permissionsProvider = FutureProvider<Permissions>((ref) async {
+  final id = ref.watch(lineUserIdProvider).value;
+  if (id == null || id.isEmpty) return Permissions.empty;
+  try {
+    return await PermissionApi(id).fetch();
+  } catch (_) {
+    return Permissions.empty;
+  }
 });
 
 /// 待簽核存取層。

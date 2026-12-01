@@ -9,6 +9,7 @@ import '../core/theme/app_theme.dart';
 import '../modules/approvals/approvals_page.dart';
 import '../modules/clock/clock_page.dart';
 import '../modules/more/more_page.dart';
+import '../modules/salary/salary_page.dart';
 import '../modules/requests/requests_page.dart';
 import '../modules/schedule/schedule_page.dart';
 import 'login_page.dart';
@@ -61,6 +62,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/requests', builder: (_, __) => const RequestsPage()),
           GoRoute(path: '/approvals', builder: (_, __) => const ApprovalsPage()),
           GoRoute(path: '/more', builder: (_, __) => const MorePage()),
+          GoRoute(path: '/salary', builder: (_, __) => const SalaryPage()),
         ],
       ),
     ],

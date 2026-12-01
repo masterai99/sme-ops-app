@@ -89,5 +89,9 @@
 	<array>
 		<string>lineauth2</string>
 	</array>
+	<!-- Face ID 用途說明。少了這個，iOS 會在叫出 Face ID 的當下終止 App
+	     （與定位同一種規則）。Touch ID 不需要，但兩者共用這支 API。 -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>用來確認是本人後才顯示薪資明細，避免旁人看到。驗證由系統處理，App 不會取得你的生物特徵資料。</string>
 </dict>
 </plist>

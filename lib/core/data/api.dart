@@ -90,10 +90,14 @@ class Api {
   }
 
   // ── 薪資 ───────────────────────────────────────────────────────────
+  /// 薪資紀錄。
+  ///
+  /// 這支回的是 `{ ok, error, records }` 信封而不是裸陣列 —— 直接當陣列解
+  /// 會永遠拿到空清單，而且不會報任何錯。查無員工時 ok 為 false。
   Future<List<Map<String, dynamic>>> myPayrollRecords({int limit = 12}) async {
-    return _rows(await _rpc('liff_get_my_payroll_records', {
-      'p_limit': limit,
-    }));
+    final r = await _rpc('liff_get_my_payroll_records', {'p_limit': limit});
+    if (r is! Map || r['ok'] != true) return const [];
+    return _rows(r['records']);
   }
 
   /// RPC 回傳的列陣列統一轉型；非陣列（含 null）一律視為空，不讓型別錯誤傳到畫面。
