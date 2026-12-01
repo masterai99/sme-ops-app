@@ -11,24 +11,29 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('更多')),
-      body: const Center(
+      body: Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(Gap.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.construction_rounded, size: 40, color: AppColors.yellow),
-              SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(Gap.lg),
+                decoration: const BoxDecoration(
+                    color: AppColors.warningSoft, shape: BoxShape.circle),
+                child: const Icon(Icons.construction_rounded,
+                    size: 36, color: AppColors.warning),
+              ),
+              const SizedBox(height: Gap.lg),
               Text('更多',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text)),
-              SizedBox(height: 8),
-              Text('尚未實作。後端 RPC 已就緒：liff_get_my_payroll_records 等',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: Gap.sm),
+              const Text('這個功能還在施工中',
+                  style: TextStyle(fontSize: 16, color: AppColors.textSecondary)),
+              const SizedBox(height: Gap.md),
+              const Text('後端 RPC 已就緒：liff_get_my_payroll_records 等',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: AppColors.textSecondary, fontSize: 13, height: 1.5)),
+                  style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
             ],
           ),
         ),

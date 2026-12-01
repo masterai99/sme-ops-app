@@ -55,7 +55,7 @@ class _SplashPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(
-        child: CircularProgressIndicator(color: AppColors.cyan),
+        child: CircularProgressIndicator(),
       ),
     );
   }

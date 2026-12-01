@@ -66,7 +66,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.badge_outlined, size: 56, color: AppColors.cyan),
+                const Icon(Icons.badge_outlined, size: 56, color: AppColors.primary),
                 const SizedBox(height: 20),
                 const Text('SME Ops',
                     textAlign: TextAlign.center,
@@ -93,7 +93,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!,
-                      style: const TextStyle(color: AppColors.red, fontSize: 13)),
+                      style: const TextStyle(color: AppColors.danger, fontSize: 13)),
                 ],
                 const SizedBox(height: 20),
                 FilledButton(

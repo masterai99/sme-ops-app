@@ -61,7 +61,7 @@ class _ConfigErrorApp extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.red)),
+                        color: AppColors.danger)),
                 SizedBox(height: 12),
                 Text(
                   '啟動時需帶入連線參數：\n\n'
