@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app/router.dart';
+import 'core/theme/app_theme.dart';
+
+/// Supabase 連線資訊以 --dart-define 帶入，不寫進版控。
+///
+///   flutter run \
+///     --dart-define=SUPABASE_URL=https://xxx.supabase.co \
+///     --dart-define=SUPABASE_ANON_KEY=eyJ...
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+    runApp(const _ConfigErrorApp());
+    return;
+  }
+
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
+  runApp(const ProviderScope(child: SmeOpsApp()));
+}
+
+class SmeOpsApp extends ConsumerWidget {
+  const SmeOpsApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: 'SME Ops',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// 未帶 --dart-define 時顯示明確指引，避免開起來只看到白畫面。
+class _ConfigErrorApp extends StatelessWidget {
+  const _ConfigErrorApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text('缺少 Supabase 設定',
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.red)),
+                SizedBox(height: 12),
+                Text(
+                  '啟動時需帶入連線參數：\n\n'
+                  'flutter run \\\n'
+                  '  --dart-define=SUPABASE_URL=... \\\n'
+                  '  --dart-define=SUPABASE_ANON_KEY=...',
+                  style: TextStyle(
+                      color: AppColors.textSecondary,
+                      height: 1.6,
+                      fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
