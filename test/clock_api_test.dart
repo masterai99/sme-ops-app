@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sme_ops_mobile/core/data/api.dart';
-import 'package:sme_ops_mobile/core/data/clock_api.dart';
+import 'package:sme_ops_app/core/data/api.dart';
+import 'package:sme_ops_app/core/data/clock_api.dart';
 
 /// 這裡的輸入全部照 `supabase/functions/clock-in/index.ts` 實際回的格式寫。
 /// 後端若改了回應結構，這些測試要先紅，而不是等到員工打不了卡才發現。

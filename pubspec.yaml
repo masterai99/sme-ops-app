@@ -1,4 +1,4 @@
-name: sme_ops_mobile
+name: sme_ops_app
 description: "SME Ops 員工行動 App — 取代 LIFF"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

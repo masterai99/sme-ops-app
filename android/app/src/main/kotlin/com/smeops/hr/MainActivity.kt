@@ -1,4 +1,4 @@
-package com.smeops.sme_ops_mobile
+package com.smeops.hr
 
 import io.flutter.embedding.android.FlutterActivity
 

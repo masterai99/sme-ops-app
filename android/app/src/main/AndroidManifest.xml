@@ -10,8 +10,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
+    <!-- TODO 顯示名稱未定案。這是員工在手機圖示底下會看到的字，先放中性佔位。
+         改它零成本（不影響裝置上的 App 身分，不必重裝）；applicationId 才是不能亂動的那個。 -->
     <application
-        android:label="sme_ops_mobile"
+        android:label="SME Ops"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

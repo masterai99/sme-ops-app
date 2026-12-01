@@ -1,4 +1,4 @@
-# sme_ops_mobile
+# sme_ops_app
 
 SME Ops 員工行動 App — 取代 LIFF
 
