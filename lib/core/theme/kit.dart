@@ -67,26 +67,46 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
-      decoration: cardDecoration(),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0D0F172A), blurRadius: 12, offset: Offset(0, 2)),
+        ],
+      ),
       clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _CardLabel(
-                  label: label,
-                  accent: accent,
-                  icon: icon,
-                  level: level,
-                  hasArrow: onTap != null,
+                // 左緣 4px 主色直條（樣稿的 .card::before）。
+                // 整面卡牆靠它一眼分辨類別，是這個設計最有辨識度的一筆。
+                Container(width: 4, color: accent),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 15, 15, 15),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _CardLabel(
+                          label: label,
+                          accent: accent,
+                          icon: icon,
+                          level: level,
+                          hasArrow: onTap != null,
+                        ),
+                        const SizedBox(height: 11),
+                        child,
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 11),
-                child,
               ],
             ),
           ),
@@ -379,6 +399,296 @@ class AlertRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 品牌外框。樣稿的 .head / .greet / body 光暈 —— 這三樣撐起整個畫面的
+// 質感，少了就會變成一堆白卡片漂在灰底上。
+// ─────────────────────────────────────────────────────────────
+
+/// 頁面背景：青色徑向光暈疊在底色上。
+/// 樣稿的 `radial-gradient(130% 55% at 50% -8%, rgba(8,145,178,.10), transparent 60%)`。
+class GlowBackground extends StatelessWidget {
+  const GlowBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        gradient: RadialGradient(
+          center: Alignment(0, -1.16), // at 50% -8%
+          radius: 1.3,
+          colors: [Color(0x1A0891B2), Color(0x000891B2)],
+          stops: [0, .6],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// 頂部列：酒紅漸層 logo + 寬字距品牌名 + 有未讀數的鈴鐺。
+class AppHeader extends StatelessWidget {
+  const AppHeader({
+    super.key,
+    this.title = 'WINESWEE',
+    this.subtitle = 'SME OPS',
+    this.unread = 0,
+    this.onBell,
+  });
+
+  final String title;
+  final String subtitle;
+  final int unread;
+  final VoidCallback? onBell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              gradient: const RadialGradient(
+                center: Alignment(-.4, -.5),
+                radius: 1,
+                colors: [AppColors.wine, Color(0xFF852E2C)],
+              ),
+            ),
+            child: const Icon(Icons.wine_bar_rounded,
+                size: 17, color: Colors.white),
+          ),
+          const SizedBox(width: 9),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2.9, // .22em
+                      color: AppColors.text)),
+              const SizedBox(height: 1),
+              Text(subtitle,
+                  style: const TextStyle(
+                      fontSize: 8,
+                      letterSpacing: 2.4, // .3em
+                      color: AppColors.textMuted)),
+            ],
+          ),
+          const Spacer(),
+          _Bell(unread: unread, onTap: onBell),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bell extends StatelessWidget {
+  const _Bell({required this.unread, this.onTap});
+
+  final int unread;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkResponse(
+      onTap: onTap,
+      radius: 24,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Stack(clipBehavior: Clip.none, children: [
+          const Icon(Icons.notifications_none_rounded,
+              size: 24, color: AppColors.textSecondary),
+          if (unread > 0)
+            Positioned(
+              top: -5,
+              right: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints: const BoxConstraints(minWidth: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.pink,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(unread > 99 ? '99+' : '$unread',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 9.5,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontFamilyFallback: kMono)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 問候區。樣稿裡它在白底上，與卡牆的淡底分開。
+class GreetBlock extends StatelessWidget {
+  const GreetBlock({super.key, required this.hi, required this.sub});
+
+  final String hi;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(hi,
+              style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text)),
+          const SizedBox(height: 3),
+          Row(children: [
+            const Icon(Icons.place_rounded, size: 14, color: AppColors.cyan),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(sub,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textSecondary)),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// 打卡圓環 + 即時時鐘。樣稿的 .punch。
+///
+/// 青色漸層填充、2.5px 邊框、外加一圈青色光暈 —— 它是整個首頁的視覺重心，
+/// 也是唯一一個「可以直接按」的卡片內容。
+class PunchRing extends StatelessWidget {
+  const PunchRing({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.time,
+    required this.seconds,
+    required this.meta,
+    this.accent = AppColors.cyan,
+    this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+
+  /// 時:分
+  final String time;
+
+  /// :秒
+  final String seconds;
+  final List<InlineSpan> meta;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: accent, width: 2.5),
+              gradient: RadialGradient(
+                center: const Alignment(0, -.1),
+                radius: .7,
+                colors: [
+                  AppColors.tint(accent, .14),
+                  accent.withValues(alpha: 0),
+                ],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.tint(accent, .30),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 22, color: accent),
+                const SizedBox(height: 2),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: accent)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
+                    letterSpacing: .6,
+                    color: AppColors.text,
+                    fontFeatures: _tabular,
+                    fontFamilyFallback: kMono,
+                  ),
+                  children: [
+                    TextSpan(text: time),
+                    TextSpan(
+                      text: seconds,
+                      style: TextStyle(fontSize: 19, color: accent),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: AppColors.textSecondary),
+                  children: meta,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
