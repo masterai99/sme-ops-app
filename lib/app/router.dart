@@ -8,6 +8,7 @@ import '../core/auth/auth_provider.dart';
 import '../core/theme/app_theme.dart';
 import '../modules/approvals/approvals_page.dart';
 import '../modules/clock/clock_page.dart';
+import '../modules/home/home_page.dart';
 import '../modules/more/more_page.dart';
 import '../modules/salary/salary_page.dart';
 import '../modules/requests/requests_page.dart';
@@ -32,7 +33,7 @@ class _AuthRefresh extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/clock',
+    initialLocation: '/home',
     refreshListenable: _AuthRefresh(ref),
     redirect: (context, state) {
       final session = ref.read(lineUserIdProvider);
@@ -48,7 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final signedIn = (session.value ?? '').isNotEmpty;
       if (!signedIn) return atLogin ? null : '/login';
-      if (atSplash || atLogin) return '/clock';
+      if (atSplash || atLogin) return '/home';
       return null;
     },
     routes: [
@@ -58,9 +59,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __, child) => ShellPage(child: child),
         routes: [
           GoRoute(path: '/clock', builder: (_, __) => const ClockPage()),
+          GoRoute(path: '/home', builder: (_, __) => const HomePage()),
           GoRoute(path: '/schedule', builder: (_, __) => const SchedulePage()),
           GoRoute(path: '/requests', builder: (_, __) => const RequestsPage()),
-          GoRoute(path: '/approvals', builder: (_, __) => const ApprovalsPage()),
+          // 通知＝「待我處理」收件匣：待簽核、待辦、待確認合併成一處，
+          // 員工不必自己分辨哪個是流程、哪個是簽核。
+          GoRoute(path: '/inbox', builder: (_, __) => const ApprovalsPage()),
           GoRoute(path: '/more', builder: (_, __) => const MorePage()),
           GoRoute(path: '/salary', builder: (_, __) => const SalaryPage()),
         ],
