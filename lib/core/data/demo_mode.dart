@@ -1,0 +1,236 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/auth_provider.dart';
+import '../auth/permissions.dart';
+import 'api.dart';
+import 'approval_api.dart';
+import 'clock_api.dart';
+
+/// Demo 模式：整支 App 跑在假資料上。
+///
+/// 為什麼需要：登入後的畫面要有效的 LINE 綁定才進得去，開發機上沒有，
+/// 而為了看一眼版面就去動正式資料庫、或拿 service_role 金鑰，代價太大。
+/// 資料層本來就是靠 provider 注入的，整組換掉即可 —— App 其餘程式碼一行不改。
+///
+/// 啟用：`flutter run --dart-define=DEMO=true`
+///
+/// **不會進到正式版**：`kDemoMode` 是編譯期常數，release 建置若未帶
+/// `--dart-define=DEMO=true`，這整段連同假資料都會被搖樹移除。
+const kDemoMode = bool.fromEnvironment('DEMO');
+
+/// 包上 ProviderScope；demo 模式會把資料層整組換成假的。
+///
+/// 回傳 Widget 而不是覆寫清單，是因為 Riverpod 3 沒有公開匯出 `Override`
+/// 型別，無法宣告成函式的回傳型別。
+Widget demoScope({required Widget child}) {
+  if (!kDemoMode) return ProviderScope(child: child);
+  return ProviderScope(
+    overrides: [
+    // 直接給一個已登入的身分，跳過登入頁
+    lineUserIdProvider.overrideWith((_) async => 'U_demo_0000000000000000000'),
+    meProvider.overrideWith((_) async => _me),
+    apiProvider.overrideWith((_) => _DemoApi()),
+    clockApiProvider.overrideWith((_) => _DemoClockApi()),
+    approvalApiProvider.overrideWith((_) => _DemoApprovalApi()),
+    permissionsProvider.overrideWith((_) async => const Permissions({
+          // 給滿，才看得到主管與營運那幾層卡片
+          'nav.hr', 'nav.schedule.basic', 'nav.salary.advanced',
+          'nav.dashboard', 'nav.process', 'nav.org.employees',
+          'nav.talent', 'nav.analytics', 'nav.crm', 'nav.inventory',
+          'nav.pos', 'nav.purchase', 'nav.sales', 'nav.system',
+          'nav.project.work',
+          'store_audit.manage', 'collection.manage', 'repair_order.manage',
+          'preorder.manage', 'renovation.manage',
+        })),
+    ],
+    child: child,
+  );
+}
+
+const _me = <String, dynamic>{
+  'id': 204,
+  'name': '陳怡君',
+  'store': '中山店',
+  'position': '店長',
+  'organization_id': 1,
+};
+
+/// 今天的日期字串，讓假資料看起來永遠是「現在」。
+String _d(int daysAgo) {
+  final t = DateTime.now().subtract(Duration(days: daysAgo));
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}-'
+      '${t.day.toString().padLeft(2, '0')}';
+}
+
+class _DemoApi implements Api {
+  @override
+  Future<Map<String, dynamic>?> me() async => _me;
+
+  @override
+  Future<Map<String, dynamic>?> todayAttendance({String? date}) async => {
+        'id': 9001,
+        'date': _d(0),
+        'clock_in': '08:41',
+        'clock_out': null,
+        'status': '正常',
+        'total_hours': 0,
+        'clock_in_mode': 'normal',
+      };
+
+  @override
+  Future<List<dynamic>> clockStores(int employeeId) async => [
+        {'id': 1, 'name': '中山店', 'lat': 25.0526, 'lng': 121.5203,
+          'clock_radius': 150},
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> myScheduleMonth(String yearMonth) async =>
+      [
+        {'sched_date': _d(0), 'start_time': '13:00', 'end_time': '22:00'},
+        {'sched_date': _d(-1), 'start_time': null, 'end_time': null},
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> myLeaves() async => [
+        {'id': 921, 'type': '特休', 'start_date': _d(10), 'end_date': _d(10),
+          'hours': 8, 'status': '已核准'},
+        {'id': 1513, 'type': '加班', 'start_date': _d(2), 'hours': 3,
+          'status': '待審核'},
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> myLeaveBalances() async => [
+        {'leave_type': '特休', 'total_days': 14, 'used_days': 5.5,
+          'carry_over_days': 0, 'period_start': '2026-03-01',
+          'expires_at': '2027-02-28'},
+        {'leave_type': '病假', 'total_days': 30, 'used_days': 2},
+      ];
+
+  @override
+  Future<Map<String, dynamic>?> pendingApprovals() async => const {};
+
+  @override
+  Future<List<Map<String, dynamic>>> myPayrollRecords({int limit = 12}) async =>
+      [
+        {
+          'id': 5001, 'pay_period': '2026-11',
+          'base_salary': 38000, 'overtime_pay': 4260,
+          'attendance_bonus_earned': 2000, 'meal_allowance': 2400,
+          'role_allowance': 3000, 'transport_allowance': 0,
+          'custom_allowances_total': 0, 'unused_leave_payout': 0,
+          'gross_salary': 49660,
+          'leave_deduction': 1583, 'late_deduction': 0,
+          'labor_ins_employee': 1038, 'health_ins_employee': 702,
+          'total_deductions': 3323, 'net_salary': 46337,
+        },
+        {
+          'id': 5000, 'pay_period': '2026-10',
+          'base_salary': 38000, 'overtime_pay': 2130,
+          'attendance_bonus_earned': 2000, 'meal_allowance': 2400,
+          'role_allowance': 3000, 'gross_salary': 47530,
+          'leave_deduction': 0, 'late_deduction': 240,
+          'labor_ins_employee': 1038, 'health_ins_employee': 702,
+          'total_deductions': 1980, 'net_salary': 45550,
+        },
+      ];
+}
+
+class _DemoClockApi implements ClockApi {
+  @override
+  String get lineUserId => 'U_demo';
+
+  @override
+  String? get employeeName => '陳怡君';
+
+  @override
+  Future<ClockOutcome> punch({
+    required ClockAction action,
+    required ClockMode mode,
+    double? lat,
+    double? lng,
+    double? accuracy,
+    bool forceWeakGps = false,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    return ClockOk(
+      record: {
+        'clock_in': '08:41',
+        'clock_out': action == ClockAction.clockOut ? '22:03' : null,
+        'status': '正常',
+      },
+      locationName: '中山店',
+      method: mode == ClockMode.outing ? 'bypass' : 'gps',
+      reminder: mode == ClockMode.outing ? '外出打卡已紀錄' : null,
+    );
+  }
+}
+
+class _DemoApprovalApi implements ApprovalApi {
+  @override
+  String get lineUserId => 'U_demo';
+
+  @override
+  int? get employeeId => 204;
+
+  @override
+  Future<List<PendingItem>> fetchPending() async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    return [
+      PendingItem(
+        kind: ApprovalKind.overtime,
+        id: 1513,
+        title: '王建豪 · 加班',
+        subtitle: '${_d(2)} · 3 小時 · 盤點支援',
+        applicant: '王建豪',
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+        stepLabel: '門市主管',
+        raw: const {},
+      ),
+      PendingItem(
+        kind: ApprovalKind.leave,
+        id: 922,
+        title: '林雅婷 · 請假',
+        subtitle: '特休 · ${_d(1)} ~ ${_d(0)} · 家中有事',
+        applicant: '林雅婷',
+        createdAt: DateTime.now().subtract(const Duration(days: 1)),
+        stepLabel: '門市主管',
+        raw: const {},
+      ),
+      PendingItem(
+        kind: ApprovalKind.expenseRequest,
+        id: 25,
+        title: '張敏 · 費用申請',
+        subtitle: 'NT\$ 12,800 · 冷氣維修',
+        applicant: '張敏',
+        createdAt: DateTime.now().subtract(const Duration(hours: 5)),
+        stepLabel: '區經理',
+        raw: const {},
+      ),
+      PendingItem(
+        kind: ApprovalKind.correction,
+        id: 310,
+        title: '陳怡君 · 補打卡',
+        subtitle: '${_d(3)} · 忘記打下班卡',
+        applicant: '陳怡君',
+        createdAt: DateTime.now().subtract(const Duration(days: 3)),
+        stepLabel: '門市主管',
+        isSelfApprove: true,
+        raw: const {},
+      ),
+    ];
+  }
+
+  @override
+  Future<DecisionOutcome> decide(
+    PendingItem item, {
+    required bool approve,
+    String? reason,
+  }) async {
+    if (!approve && (reason == null || reason.trim().isEmpty)) {
+      return const DecisionFailed('請填寫退回原因', code: 'REASON_REQUIRED');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    return const DecisionOk();
+  }
+}

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/router.dart';
 import 'core/auth/line_login.dart';
+import 'core/data/demo_mode.dart';
 import 'core/theme/app_theme.dart';
 
 /// Supabase 連線資訊以 --dart-define 帶入，不寫進版控。
@@ -37,7 +38,9 @@ Future<void> main() async {
     /* 登入頁按下去時會重試並顯示具體原因 */
   }
 
-  runApp(const ProviderScope(child: SmeOpsApp()));
+  // demo 模式把資料層換成假資料；正式建置時這層不存在，
+  // 假資料也會在編譯期被移除。
+  runApp(demoScope(child: const SmeOpsApp()));
 }
 
 class SmeOpsApp extends ConsumerWidget {
