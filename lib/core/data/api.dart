@@ -82,6 +82,20 @@ class Api {
     return _rows(await _rpc('liff_get_my_leave_balances'));
   }
 
+  /// 特休額度（§38 單一真相）。
+  ///
+  /// **不要自己從 `leave_balances` 加減算特休。** 那張表的 annual 欄位可能是
+  /// 舊週年期的殘留，真正的額度由這支依到職日與週年期算出來；
+  /// 網頁版與 LIFF 都以它為準，App 自己算一套就會出現三個不同的數字。
+  ///
+  /// 回 `{ok, ft_days, pt_hours, is_pt, years_worked, ref_year, ...}`。
+  Future<Map<String, dynamic>?> annualEntitlement({int? refYear}) async {
+    final r = await _rpc('liff_leave_annual_entitlement', {
+      'p_ref_year': refYear,
+    });
+    return r is Map ? Map<String, dynamic>.from(r) : null;
+  }
+
   // ── 簽核 ───────────────────────────────────────────────────────────
   /// 待簽核。這支是 `json_build_object`，回物件（內含各類單據的桶）。
   Future<Map<String, dynamic>?> pendingApprovals() async {

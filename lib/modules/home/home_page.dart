@@ -30,6 +30,13 @@ final _balanceProvider =
   return api == null ? const [] : api.myLeaveBalances();
 });
 
+/// 特休額度（§38 單一真相）。見 [Api.annualEntitlement]。
+final _annualProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
+  final api = ref.watch(apiProvider);
+  return api?.annualEntitlement();
+});
+
 final _pendingProvider =
     FutureProvider.autoDispose<List<PendingItem>>((ref) async {
   final api = ref.watch(approvalApiProvider);
@@ -65,6 +72,7 @@ class HomePage extends ConsumerWidget {
         ref.invalidate(_todayProvider);
         ref.invalidate(_scheduleProvider);
         ref.invalidate(_balanceProvider);
+        ref.invalidate(_annualProvider);
         ref.invalidate(_pendingProvider);
       },
       child: ListView(
@@ -301,15 +309,27 @@ class _TodayRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sched = ref.watch(_scheduleProvider).value ?? const [];
     final balances = ref.watch(_balanceProvider).value ?? const [];
+    final ent = ref.watch(_annualProvider).value;
 
     final today = _ClockCard._shift(sched, Api.workDay()) ?? '休';
-    final annual = balances.where((b) => '${b['leave_type']}'.contains('特休'));
-    final remain = annual.isEmpty
-        ? null
-        : (_num(annual.first['total_days']) -
-                _num(annual.first['used_days']) +
-                _num(annual.first['carry_over_days']))
-            .toStringAsFixed(1);
+
+    // 特休剩餘 = 額度 − 已用。
+    //
+    // 額度取 §38 那支 RPC（網頁版與 LIFF 的同一個真相），不要拿
+    // leave_balances 的 total_days 自己加減 —— 那欄可能是舊週年期的殘留。
+    // 已用天數仍從 leave_balances 的 annual 列取。
+    //
+    // 注意 `leave_type` 是英文代碼 `annual`，不是「特休」；
+    // 之前比對中文字串，這張卡永遠顯示「—」。
+    final annual =
+        balances.where((b) => '${b['leave_type']}' == 'annual').toList();
+    final used = annual.isEmpty ? 0 : _num(annual.first['used_days']);
+    final isPt = ent?['is_pt'] == true;
+    final quota = _num(ent?[isPt ? 'pt_hours' : 'ft_days']);
+    final hasQuota = ent != null && ent['ok'] != false;
+    final remain =
+        hasQuota ? (quota - used).toStringAsFixed(isPt ? 0 : 1) : null;
+    final unit = isPt ? '小時' : '天';
 
     return Row(children: [
       Expanded(
@@ -325,7 +345,7 @@ class _TodayRow extends ConsumerWidget {
         child: _Mini(
           label: '特休剩餘',
           value: remain ?? '—',
-          sub: remain == null ? '尚無資料' : '天',
+          sub: remain == null ? '尚無資料' : unit,
           onTap: () => context.go('/more'),
         ),
       ),

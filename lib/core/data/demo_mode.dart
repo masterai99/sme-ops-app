@@ -85,11 +85,27 @@ class _DemoApi implements Api {
       ];
 
   @override
-  Future<List<Map<String, dynamic>>> myScheduleMonth(String yearMonth) async =>
-      [
-        {'sched_date': _d(0), 'start_time': '13:00', 'end_time': '22:00'},
-        {'sched_date': _d(-1), 'start_time': null, 'end_time': null},
-      ];
+  // 整個月都給，月曆才看得出形狀（連上幾天、休在哪）。
+  // 只給今天一筆的假資料，等於把月曆的用處測掉了。
+  Future<List<Map<String, dynamic>>> myScheduleMonth(String yearMonth) async {
+    final p = yearMonth.split('-');
+    final y = int.tryParse(p.first) ?? DateTime.now().year;
+    final m = int.tryParse(p.last) ?? DateTime.now().month;
+    final days = DateTime(y, m + 1, 0).day;
+    final out = <Map<String, dynamic>>[];
+    for (var d = 1; d <= days; d++) {
+      final w = DateTime(y, m, d).weekday;
+      if (w == 3 || w == 7) continue; // 週三、週日休
+      final late = d % 3 == 0;
+      out.add({
+        'sched_date': '$y-${m.toString().padLeft(2, '0')}-'
+            '${d.toString().padLeft(2, '0')}',
+        'start_time': late ? '13:00:00' : '09:00:00',
+        'end_time': late ? '22:00:00' : '18:00:00',
+      });
+    }
+    return out;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> myLeaves() async => [
@@ -100,12 +116,25 @@ class _DemoApi implements Api {
       ];
 
   @override
+  // leave_type 是英文代碼，不是中文 —— 假資料若自己編一套，
+  // 畫面在 demo 下看起來好好的，接上真的資料庫才發現對不上。
   Future<List<Map<String, dynamic>>> myLeaveBalances() async => [
-        {'leave_type': '特休', 'total_days': 14, 'used_days': 5.5,
+        {'leave_type': 'annual', 'total_days': 14, 'used_days': 5.5,
           'carry_over_days': 0, 'period_start': '2026-03-01',
           'expires_at': '2027-02-28'},
-        {'leave_type': '病假', 'total_days': 30, 'used_days': 2},
+        {'leave_type': 'sick', 'total_days': 30, 'used_days': 2},
+        {'leave_type': 'personal', 'total_days': 14, 'used_days': 1},
       ];
+
+  @override
+  Future<Map<String, dynamic>?> annualEntitlement({int? refYear}) async => {
+        'ok': true,
+        'ft_days': 14,
+        'pt_hours': 0,
+        'is_pt': false,
+        'years_worked': 3,
+        'ref_year': 2026,
+      };
 
   @override
   Future<Map<String, dynamic>?> pendingApprovals() async => const {};
@@ -235,6 +264,19 @@ class _DemoApi implements Api {
           'leave_deduction': 1583, 'late_deduction': 0,
           'labor_ins_employee': 1038, 'health_ins_employee': 702,
           'total_deductions': 3323, 'net_salary': 46337,
+        },
+        // 有資遣費與法定扣款的那種單 —— 明細最容易加不回總額的情況
+        {
+          'id': 5002, 'pay_period': '2026-09',
+          'base_salary': 38000, 'overtime_pay': 0,
+          'meal_allowance': 2400, 'role_allowance': 3000,
+          'unused_leave_payout': 9120, 'unused_leave_days': 4,
+          'severance_amount': 57000, 'notice_wage': 12667,
+          'severance_total': 69667, 'is_final_settlement': true,
+          'gross_salary': 122187,
+          'labor_ins_employee': 1038, 'health_ins_employee': 702,
+          'legal_deduction_total': 3000,
+          'total_deductions': 4740, 'net_salary': 117447,
         },
         {
           'id': 5000, 'pay_period': '2026-10',
