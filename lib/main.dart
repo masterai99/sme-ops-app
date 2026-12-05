@@ -23,19 +23,23 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
 
-  if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-    runApp(const _ConfigErrorApp());
-    return;
-  }
+  // demo 模式整個資料層都是假的，不連 Supabase 也不碰 LINE ——
+  // 否則「只是要看一眼畫面」還是得先有正式金鑰，demo 就失去意義了。
+  if (!kDemoMode) {
+    if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+      runApp(const _ConfigErrorApp());
+      return;
+    }
 
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
 
-  // 先初始化 LINE SDK，按下登入才不用等。失敗不擋啟動 —— 已登入的人
-  // 本來就不經過登入頁，為了這個白畫面反而更糟；真正按登入時還會再試一次。
-  try {
-    await LineLogin.setup();
-  } catch (_) {
-    /* 登入頁按下去時會重試並顯示具體原因 */
+    // 先初始化 LINE SDK，按下登入才不用等。失敗不擋啟動 —— 已登入的人
+    // 本來就不經過登入頁，為了這個白畫面反而更糟；真正按登入時還會再試一次。
+    try {
+      await LineLogin.setup();
+    } catch (_) {
+      /* 登入頁按下去時會重試並顯示具體原因 */
+    }
   }
 
   // demo 模式把資料層換成假資料；正式建置時這層不存在，

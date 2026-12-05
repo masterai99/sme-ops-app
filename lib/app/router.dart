@@ -13,6 +13,7 @@ import '../modules/clock/clock_page.dart';
 import '../modules/home/home_page.dart';
 import '../modules/more/more_page.dart';
 import '../modules/salary/salary_page.dart';
+import '../modules/requests/form_page.dart';
 import '../modules/requests/requests_page.dart';
 import '../modules/schedule/schedule_page.dart';
 import 'login_page.dart';
@@ -62,6 +63,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/approval',
         builder: (_, state) =>
             ApprovalDetailPage(item: state.extra! as PendingItem),
+      ),
+      // 表單同理：填單時底部導覽只會擋到送出鈕
+      GoRoute(
+        path: '/form/:id',
+        builder: (_, state) =>
+            FormPage(formId: state.pathParameters['id']!),
       ),
       ShellRoute(
         builder: (_, __, child) => ShellPage(child: child),

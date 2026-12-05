@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/shell_page.dart';
 import '../../core/auth/auth_provider.dart';
@@ -117,7 +118,10 @@ class _FormTile extends StatelessWidget {
   }
 
   void _open(BuildContext context) {
-    if (spec.ready) return; // 之後導向表單引擎
+    if (spec.ready) {
+      context.push('/form/${spec.id}');
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(

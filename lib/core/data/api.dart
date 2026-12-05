@@ -126,6 +126,39 @@ class Api {
     return _rows(r['records']);
   }
 
+  // ── 送單 ───────────────────────────────────────────────────────────
+  /// 下拉選項（門市、職位、部門、可登記的員工…）。
+  ///
+  /// 這幾支的形狀一致：`(p_line_user_id)` 進、一個陣列出，
+  /// 所以表單引擎只要給 RPC 名稱就能長出選單。
+  Future<List<Map<String, dynamic>>> lookup(String rpc) async {
+    return _rows(await _rpc(rpc));
+  }
+
+  /// 送出一張申請單。回傳 null 代表成功，否則是要顯示給使用者的錯誤訊息。
+  ///
+  /// [args] 是該 RPC 除 `p_line_user_id` 以外的具名參數。多數 `liff_insert_*`
+  /// 是 `(p_line_user_id, p_payload)`，但不是全部 —— 提早下班收的是一串
+  /// `p_employee_id/p_date/...`，留停還多一個 `p_id`。所以這裡收的是參數本身，
+  /// 由各單據的定義決定要怎麼包；假設大家長一樣只會在送出時才炸。
+  ///
+  /// 業務失敗（額度不足、超過上限）是 `{ok:false,error}` 而**不是**例外 ——
+  /// 只看有沒有拋錯會把「特休不夠」當成送出成功，單卻沒進去。
+  Future<String?> submitRequest(
+      String rpc, Map<String, dynamic> args) async {
+    try {
+      final r = await _rpc(rpc, args);
+      if (r is Map && r['ok'] == false) {
+        return '${r['error'] ?? '送出失敗'}';
+      }
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      return '送出失敗：$e';
+    }
+  }
+
   /// RPC 回傳的列陣列統一轉型；非陣列（含 null）一律視為空，不讓型別錯誤傳到畫面。
   static List<Map<String, dynamic>> _rows(dynamic r) {
     if (r is! List) return const [];

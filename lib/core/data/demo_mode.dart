@@ -130,7 +130,72 @@ class _DemoApi implements Api {
       ];
 
   @override
+  Future<List<Map<String, dynamic>>> lookup(String rpc) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return switch (rpc) {
+      'liff_list_early_leave_employees' => const [
+          {'id': 204, 'name': '陳怡君'},
+          {'id': 318, 'name': '王建豪'},
+          {'id': 402, 'name': '林雅婷'},
+        ],
+      'liff_list_stores' => const [
+          {'id': 1, 'name': '中山店'},
+          {'id': 2, 'name': '信義店'},
+          {'id': 3, 'name': '板橋店'},
+        ],
+      'liff_list_positions' => const [
+          {'id': 1, 'name': '店員'},
+          {'id': 2, 'name': '副店長'},
+          {'id': 3, 'name': '店長'},
+        ],
+      'liff_list_departments' => const [
+          {'id': 1, 'name': '營運部'},
+          {'id': 2, 'name': '人資部'},
+        ],
+      _ => const [],
+    };
+  }
+
+  /// Demo 模式送出的單。放 static 讓它跨頁面存活，
+  /// 這樣「送出 → 回我的申請」看得到剛送的那筆，整條流程才驗得起來。
+  static final _submitted = <Map<String, dynamic>>[];
+
+  static const _rpcLabels = <String, String>{
+    'liff_insert_leave_request': '請假',
+    'liff_insert_overtime_request': '加班',
+    'liff_insert_clock_correction': '補打卡',
+    'liff_create_early_leave': '提早下班',
+    'liff_insert_resignation_request': '離職',
+    'liff_upsert_loa': '留職停薪',
+    'liff_insert_personnel_transfer_request': '人事異動',
+  };
+
+  @override
+  Future<String?> submitRequest(
+      String rpc, Map<String, dynamic> args) async {
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    final payload = args['p_payload'] is Map
+        ? Map<String, dynamic>.from(args['p_payload'] as Map)
+        : <String, dynamic>{};
+    _submitted.insert(0, {
+      'id': 9000 + _submitted.length,
+      'type': payload['type'] ?? _rpcLabels[rpc] ?? '申請',
+      'start_date': payload['start_date'] ??
+          payload['date'] ??
+          payload['planned_resign_date'] ??
+          payload['effective_date'] ??
+          args['p_date'],
+      'date': payload['date'] ?? args['p_date'],
+      'status': '待審核',
+      'current_step': 1,
+      'total_steps': 3,
+    });
+    return null;
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> mySubmissions() async => [
+        ..._submitted,
         {
           'id': 921,
           'type': '特休',

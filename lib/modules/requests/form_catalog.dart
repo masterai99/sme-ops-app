@@ -54,6 +54,7 @@ const formCatalog = <FormSpec>[
     icon: Icons.beach_access_rounded,
     accent: AppColors.blue,
     hint: '送出前先算額度，不夠會當場擋下',
+    ready: true,
   ),
   FormSpec(
     id: 'overtime',
@@ -62,6 +63,7 @@ const formCatalog = <FormSpec>[
     icon: Icons.more_time_rounded,
     accent: AppColors.orange,
     hint: '接近每月 46 小時上限時會提醒',
+    ready: true,
   ),
   FormSpec(
     id: 'correction',
@@ -70,6 +72,7 @@ const formCatalog = <FormSpec>[
     icon: Icons.fingerprint_rounded,
     accent: AppColors.cyan,
     hint: '忘記打卡、打錯時間',
+    ready: true,
   ),
   FormSpec(
     id: 'early_leave',
@@ -78,6 +81,7 @@ const formCatalog = <FormSpec>[
     icon: Icons.logout_rounded,
     accent: AppColors.yellow,
     hint: '店方安排提早下班，不計早退',
+      ready: true,
   ),
 
   // ── 排班 ──
@@ -105,6 +109,7 @@ const formCatalog = <FormSpec>[
     group: '人事',
     icon: Icons.exit_to_app_rounded,
     accent: AppColors.red,
+      ready: true,
   ),
   FormSpec(
     id: 'loa',
@@ -112,6 +117,7 @@ const formCatalog = <FormSpec>[
     group: '人事',
     icon: Icons.pause_circle_outline_rounded,
     accent: AppColors.red,
+      ready: true,
   ),
   FormSpec(
     id: 'transfer',
@@ -120,6 +126,7 @@ const formCatalog = <FormSpec>[
     icon: Icons.move_down_rounded,
     accent: AppColors.pink,
     permission: 'nav.hr',
+      ready: true,
   ),
   FormSpec(
     id: 'headcount',
