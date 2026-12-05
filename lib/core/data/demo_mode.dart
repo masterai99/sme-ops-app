@@ -111,6 +111,53 @@ class _DemoApi implements Api {
   Future<Map<String, dynamic>?> pendingApprovals() async => const {};
 
   @override
+  Future<List<Map<String, dynamic>>> requestChain(String type, int id) async =>
+      [
+        {
+          'step_order': 1,
+          'label': '門市主管',
+          'name': '陳怡君',
+          'status': '已核准',
+          'duration_text': '3 小時',
+        },
+        {
+          'step_order': 2,
+          'label': '區經理',
+          'name': '林世昌',
+          'status': '簽核中',
+        },
+        {'step_order': 3, 'label': 'HR', 'name': '人資部', 'status': '等待簽核'},
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> mySubmissions() async => [
+        {
+          'id': 921,
+          'type': '特休',
+          'start_date': _d(10),
+          'status': '已核准',
+          'current_step': 3,
+          'total_steps': 3,
+        },
+        {
+          'id': 1513,
+          'type': '加班',
+          'start_date': _d(2),
+          'status': '簽核中',
+          'current_step': 2,
+          'total_steps': 4,
+        },
+        {
+          'id': 310,
+          'type': '補打卡',
+          'date': _d(3),
+          'status': '已退回',
+          'current_step': 1,
+          'total_steps': 2,
+        },
+      ];
+
+  @override
   Future<List<Map<String, dynamic>>> myPayrollRecords({int limit = 12}) async =>
       [
         {

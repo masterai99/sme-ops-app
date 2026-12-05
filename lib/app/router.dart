@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_provider.dart';
 import '../core/theme/app_theme.dart';
+import '../core/data/approval_api.dart';
+import '../modules/approvals/approval_detail_page.dart';
 import '../modules/approvals/approvals_page.dart';
 import '../modules/clock/clock_page.dart';
 import '../modules/home/home_page.dart';
@@ -55,6 +57,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _SplashPage()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
+      // 詳情頁在 shell 之外 —— 它是全螢幕的，不該被底部導覽蓋住
+      GoRoute(
+        path: '/approval',
+        builder: (_, state) =>
+            ApprovalDetailPage(item: state.extra! as PendingItem),
+      ),
       ShellRoute(
         builder: (_, __, child) => ShellPage(child: child),
         routes: [

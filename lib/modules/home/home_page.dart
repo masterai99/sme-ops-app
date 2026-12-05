@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/shell_page.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/data/api.dart';
 import '../../core/data/approval_api.dart';
@@ -23,10 +24,10 @@ final _scheduleProvider =
       .myScheduleMonth('${now.year}-${now.month.toString().padLeft(2, '0')}');
 });
 
-final _myRequestsProvider =
+final _balanceProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final api = ref.watch(apiProvider);
-  return api == null ? const [] : api.myLeaves();
+  return api == null ? const [] : api.myLeaveBalances();
 });
 
 final _pendingProvider =
@@ -37,101 +38,58 @@ final _pendingProvider =
 
 /// 首頁。
 ///
-/// 一個首頁、權限驅動 —— 不是每個角色一套畫面。一人多職（店長兼稽核、
-/// 主管兼業務）在角色制下會卡死，卡牆則是自動疊加。
-///
-/// 首頁只回答一件事：**現在有什麼事要我做**。所以順序是
-/// 打卡（每天一定會用）→ 待我處理（有才出現）→ 今天的班 → 我送出的單。
+/// 一個首頁、權限驅動 —— 不是每個角色一套畫面。
+/// 首頁只回答一件事：**現在有什麼事要我做**。
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider).value;
+    final today = ref.watch(_todayProvider).value;
     final now = DateTime.now();
     final h = now.hour;
     final greet = h < 11 ? '早安' : (h < 18 ? '午安' : '晚安');
-    const week = ['一', '二', '三', '四', '五', '六', '日'];
+    const week = ['日', '一', '二', '三', '四', '五', '六'];
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            PageHeader(
-              avatarOf: me?['name'] as String?,
-              title: '$greet${me?['name'] == null ? '' : '，${me!['name']}'}',
-              subtitle: [
-                me?['store'],
-                '${now.month}/${now.day}（${week[now.weekday - 1]}）',
-              ].where((e) => e != null).join('　·　'),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  ref.invalidate(_todayProvider);
-                  ref.invalidate(_scheduleProvider);
-                  ref.invalidate(_myRequestsProvider);
-                  ref.invalidate(_pendingProvider);
-                },
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
-                  children: const [
-                    _ClockCard(),
-                    _PendingCard(),
-                    _ScheduleCard(),
-                    _MyRequestsCard(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-/// 打卡。首頁的第一順位 —— 每天一定會用到的只有這個。
-class _ClockCard extends ConsumerWidget {
-  const _ClockCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = ref.watch(_todayProvider).value;
-    final sched = ref.watch(_scheduleProvider).value ?? const [];
-    final inAt = _hhmm(d?['clock_in'] as String?);
-    final outAt = _hhmm(d?['clock_out'] as String?);
-
-    final (label, color, action) = switch ((inAt, outAt)) {
-      (null, _) => ('尚未上班打卡', AppColors.orange, '上班打卡'),
-      (_, null) => ('上班中', AppColors.green, '下班打卡'),
-      _ => ('今日已完成', AppColors.textSecondary, null),
+    final inAt = _hhmm(today?['clock_in'] as String?);
+    final outAt = _hhmm(today?['clock_out'] as String?);
+    final (statusText, statusColor) = switch ((inAt, outAt)) {
+      (null, _) => ('尚未上班', AppColors.warning),
+      (_, null) => ('上班中', AppColors.accent),
+      _ => ('今日完成', AppColors.textMuted),
     };
 
-    return WidgetCard(
-      title: '今日打卡',
-      icon: Icons.fingerprint_rounded,
-      accent: color == AppColors.textSecondary ? AppColors.cyan : color,
-      trailing: StatusChip(label, color: color),
-      child: Column(
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(_todayProvider);
+        ref.invalidate(_scheduleProvider);
+        ref.invalidate(_balanceProvider);
+        ref.invalidate(_pendingProvider);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: kNavSpace),
         children: [
-          StampPanel(
-            inAt: inAt,
-            outAt: outAt,
-            shift: _ScheduleCard._shiftOrNull(sched, Api.workDay()),
-          ),
-          if (action != null) ...[
-            const SizedBox(height: 14),
-            ActionButton(
-              label: action,
-              icon: Icons.touch_app_rounded,
-              color: color,
-              onPressed: () => context.go('/clock'),
+          SafeArea(
+            bottom: false,
+            child: PageHeader(
+              eyebrow: '${now.month} 月 ${now.day} 日　星期${week[now.weekday % 7]}',
+              title: '$greet${me?['name'] == null ? '' : '，${me!['name']}'}',
+              trailing: HeadPill(statusText, dotColor: statusColor),
             ),
-          ],
+          ),
+          const SizedBox(height: 18),
+          const _Quick(),
+          const SizedBox(height: 20),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18),
+            child: Column(children: [
+              _ClockCard(),
+              _PendingCard(),
+              _TodayRow(),
+            ]),
+          ),
         ],
       ),
     );
@@ -151,7 +109,133 @@ class _ClockCard extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────────────────────
-/// 待我處理。沒有待辦就整張不顯示 —— 首頁不放空卡片。
+class _Quick extends StatelessWidget {
+  const _Quick();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 92,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        children: [
+          QuickItem(
+              icon: Icons.event_note_outlined,
+              label: '班表',
+              bg: AppColors.infoDim,
+              onTap: () => context.go('/schedule')),
+          const SizedBox(width: 18),
+          QuickItem(
+              icon: Icons.beach_access_outlined,
+              label: '請假',
+              bg: AppColors.purpleDim,
+              onTap: () => context.go('/requests')),
+          const SizedBox(width: 18),
+          QuickItem(
+              icon: Icons.more_time_outlined,
+              label: '加班',
+              bg: AppColors.warningDim,
+              onTap: () => context.go('/requests')),
+          const SizedBox(width: 18),
+          QuickItem(
+              icon: Icons.account_balance_wallet_outlined,
+              label: '薪資',
+              bg: AppColors.accentDim,
+              onTap: () => context.go('/salary')),
+          const SizedBox(width: 18),
+          QuickItem(
+              icon: Icons.fingerprint_outlined,
+              label: '補打卡',
+              bg: AppColors.pinkDim,
+              onTap: () => context.go('/requests')),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+class _ClockCard extends ConsumerWidget {
+  const _ClockCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(_todayProvider).value;
+    final sched = ref.watch(_scheduleProvider).value ?? const [];
+    final inAt = HomePage._hhmm(d?['clock_in'] as String?);
+    final outAt = HomePage._hhmm(d?['clock_out'] as String?);
+    final shift = _shift(sched, Api.workDay());
+
+    final done = inAt != null && outAt != null;
+    final action = inAt == null ? '上班打卡' : (done ? null : '下班打卡');
+
+    return SoftCard(
+      colors: AppColors.greenCard,
+      onTap: () => context.go('/clock'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Eyebrow('今日打卡',
+            detail: shift == null ? null : '班表 $shift',
+            color: AppColors.accent),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(inAt ?? '—',
+              style: const TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  letterSpacing: -1.5,
+                  color: AppColors.text)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Text(
+                  inAt == null
+                      ? '今天還沒打卡'
+                      : (done ? '下班 $outAt　·　今日完成' : '已上班　·　尚未打下班卡'),
+                  style: const TextStyle(
+                      fontSize: 13.5, color: AppColors.textSecondary)),
+            ),
+          ),
+        ]),
+        if (action != null) ...[
+          const SizedBox(height: 18),
+          Row(children: [
+            PillButton(action, onPressed: () => context.go('/clock')),
+            const SizedBox(width: 10),
+            PillButton('外出',
+                primary: false,
+                arrow: false,
+                onPressed: () => context.go('/clock')),
+          ]),
+        ],
+      ]),
+    );
+  }
+
+  static String? _shift(List<Map<String, dynamic>> rows, String date) {
+    String t(dynamic v) {
+      final x = '$v';
+      return x.length >= 5 ? x.substring(0, 5) : x;
+    }
+
+    for (final r in rows) {
+      if ('${r['sched_date']}'.startsWith(date)) {
+        final s = r['start_time'], e = r['end_time'];
+        if (s == null || e == null) return null;
+        return '${t(s)} – ${t(e)}';
+      }
+    }
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+/// 待我處理。
+///
+/// 標題用**人話寫成完整句子**：「王建豪的加班單等你 2 天了」
+/// 比「待我處理 4 件」有用 —— 後者還要自己點進去才知道是什麼事。
 class _PendingCard extends ConsumerWidget {
   const _PendingCard();
 
@@ -160,184 +244,135 @@ class _PendingCard extends ConsumerWidget {
     final items = ref.watch(_pendingProvider).value ?? const <PendingItem>[];
     if (items.isEmpty) return const SizedBox.shrink();
 
+    final first = items.first;
+    final waited = first.createdAt == null
+        ? 0
+        : DateTime.now().difference(first.createdAt!).inDays;
     final overdue = items
         .where((i) =>
             i.createdAt != null &&
             DateTime.now().difference(i.createdAt!).inDays >= 2)
-        .toList();
-    final first = (overdue.isNotEmpty ? overdue : items).first;
-    final isHot = overdue.isNotEmpty;
-    final waited = first.createdAt == null
-        ? null
-        : DateTime.now().difference(first.createdAt!).inDays;
+        .length;
 
-    return WidgetCard(
-      title: '待我處理',
-      icon: Icons.assignment_turned_in_rounded,
-      accent: isHot ? AppColors.red : AppColors.orange,
-      trailing: CardMeta('全部 ${items.length} 件', onTap: () => context.go('/inbox')),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (isHot)
-            const GroupHeader(Urgency.overdue)
-          else
-            const GroupHeader(Urgency.today),
-          TaskCard(
-            title: first.title,
-            source: first.kind.label,
-            sourceColor: _colorOf(first.kind),
-            step: first.stepLabel == null ? null : '你這關：${first.stepLabel}',
-            hot: isHot,
-            big: true,
-            chips: [
-              if (waited != null)
-                StatusChip(
-                    waited >= 1 ? '已等 $waited 天' : '今天送出的',
-                    color: waited >= 2 ? AppColors.red : AppColors.orange,
-                    icon: Icons.schedule_rounded),
-              if (first.isSelfApprove)
-                const StatusChip('你自己的單', icon: Icons.person_outline_rounded),
-            ],
-            how: first.subtitle ?? '點開看內容後決定要不要通過',
-            primary: ActionButton(
-              label: '去處理',
-              small: true,
-              onPressed: () => context.go('/inbox'),
-            ),
+    final who = first.applicant ?? '有人';
+    final headline = waited >= 1
+        ? '$who的${first.kind.label}單等你 $waited 天了'
+        : '$who送了一張${first.kind.label}單';
+
+    return SoftCard(
+      colors: AppColors.sandCard,
+      onTap: () => context.go('/inbox'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Eyebrow('待我處理',
+                detail: '${items.length} 件', color: AppColors.warning),
           ),
+          if (overdue > 0)
+            StatusChip('$overdue 件逾期',
+                color: AppColors.danger, filled: true),
+        ]),
+        const SizedBox(height: 12),
+        CardTitle(headline),
+        if (first.subtitle != null) ...[
+          const SizedBox(height: 8),
+          CardBody(first.subtitle!),
+        ],
+        const SizedBox(height: 18),
+        Row(children: [
+          PillButton('去簽核', onPressed: () => context.go('/inbox')),
+          const SizedBox(width: 10),
           if (items.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('還有 ${items.length - 1} 件',
-                  style: const TextStyle(
-                      fontSize: 12.5, color: AppColors.textMuted)),
-            ),
-        ],
-      ),
+            PillButton('看全部 ${items.length} 件',
+                primary: false,
+                arrow: false,
+                onPressed: () => context.go('/inbox')),
+        ]),
+      ]),
     );
-  }
-
-  static Color _colorOf(ApprovalKind k) => switch (k) {
-        ApprovalKind.leave => AppColors.blue,
-        ApprovalKind.overtime => AppColors.orange,
-        ApprovalKind.correction => AppColors.cyan,
-        ApprovalKind.offRequest || ApprovalKind.shiftSwapPeer ||
-        ApprovalKind.shiftSwapManager =>
-          AppColors.purple,
-        _ => AppColors.pink,
-      };
-}
-
-// ─────────────────────────────────────────────────────────────
-class _ScheduleCard extends ConsumerWidget {
-  const _ScheduleCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sched = ref.watch(_scheduleProvider);
-
-    return WidgetCard(
-      title: '我的班表',
-      icon: Icons.calendar_month_rounded,
-      accent: AppColors.purple,
-      trailing: CardMeta('看整月', onTap: () => context.go('/schedule')),
-      child: sched.when(
-        loading: () => const _Loading(),
-        error: (_, __) => const _Err(),
-        data: (rows) {
-          final today = Api.workDay();
-          final t1 = _shift(rows, today);
-          final t2 = _shift(rows, _plus(today, 1));
-          return Column(children: [
-            InfoRow('今天', t1,
-                valueColor: t1 == '休' ? AppColors.textMuted : null),
-            InfoRow('明天', t2,
-                valueColor: t2 == '休' ? AppColors.textMuted : null),
-          ]);
-        },
-      ),
-    );
-  }
-
-  /// 沒排班回 null，讓呼叫端決定要不要顯示那一行
-  static String? _shiftOrNull(List<Map<String, dynamic>> rows, String date) {
-    final v = _shift(rows, date);
-    return v == '休' ? null : v;
-  }
-
-  static String _shift(List<Map<String, dynamic>> rows, String date) {
-    for (final r in rows) {
-      if ('${r['sched_date']}'.startsWith(date)) {
-        final s = r['start_time'], e = r['end_time'];
-        if (s == null || e == null) return '休';
-        return '${_t(s)} – ${_t(e)}';
-      }
-    }
-    return '休';
-  }
-
-  static String _t(dynamic v) {
-    final s = '$v';
-    return s.length >= 5 ? s.substring(0, 5) : s;
-  }
-
-  static String _plus(String ymd, int days) {
-    final d = DateTime.parse(ymd).add(Duration(days: days));
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
   }
 }
 
 // ─────────────────────────────────────────────────────────────
-class _MyRequestsCard extends ConsumerWidget {
-  const _MyRequestsCard();
+class _TodayRow extends ConsumerWidget {
+  const _TodayRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(_myRequestsProvider).value ?? const [];
-    if (rows.isEmpty) return const SizedBox.shrink();
+    final sched = ref.watch(_scheduleProvider).value ?? const [];
+    final balances = ref.watch(_balanceProvider).value ?? const [];
 
-    return WidgetCard(
-      title: '我送出的單',
-      icon: Icons.outbox_rounded,
-      accent: AppColors.blue,
-      trailing: CardMeta('全部', onTap: () => context.go('/inbox')),
-      child: Column(
-        children: [
-          for (final r in rows.take(3))
-            InfoRow(
-              '${r['type'] ?? '申請'} #${r['id']}',
-              '${r['status'] ?? ''}',
-              dot: switch ('${r['status']}') {
-                '已核准' => AppColors.green,
-                '已退回' || '駁回' => AppColors.red,
-                _ => AppColors.orange,
-              },
-            ),
-        ],
+    final today = _ClockCard._shift(sched, Api.workDay()) ?? '休';
+    final annual = balances.where((b) => '${b['leave_type']}'.contains('特休'));
+    final remain = annual.isEmpty
+        ? null
+        : (_num(annual.first['total_days']) -
+                _num(annual.first['used_days']) +
+                _num(annual.first['carry_over_days']))
+            .toStringAsFixed(1);
+
+    return Row(children: [
+      Expanded(
+        child: _Mini(
+          label: '今天班表',
+          value: today == '休' ? '休' : today.split(' – ').first,
+          sub: today == '休' ? '沒有排班' : '至 ${today.split(' – ').last}',
+          onTap: () => context.go('/schedule'),
+        ),
       ),
+      const SizedBox(width: 13),
+      Expanded(
+        child: _Mini(
+          label: '特休剩餘',
+          value: remain ?? '—',
+          sub: remain == null ? '尚無資料' : '天',
+          onTap: () => context.go('/more'),
+        ),
+      ),
+    ]);
+  }
+
+  static num _num(dynamic v) => v is num ? v : (num.tryParse('${v ?? 0}') ?? 0);
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini({
+    required this.label,
+    required this.value,
+    required this.sub,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      framed: false,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(18, 17, 16, 17),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textMuted)),
+        const SizedBox(height: 12),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                letterSpacing: -.8,
+                color: AppColors.text)),
+        const SizedBox(height: 5),
+        Text(sub,
+            style: const TextStyle(
+                fontSize: 11.5, color: AppColors.textMuted)),
+      ]),
     );
   }
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: SizedBox(
-            height: 18,
-            width: 18,
-            child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-}
-
-class _Err extends StatelessWidget {
-  const _Err();
-
-  @override
-  Widget build(BuildContext context) => const Text('讀取失敗，下拉可重試',
-      style: TextStyle(fontSize: 13, color: AppColors.textMuted));
 }

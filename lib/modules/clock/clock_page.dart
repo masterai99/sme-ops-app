@@ -3,25 +3,85 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_provider.dart';
+import '../../core/data/api.dart';
 import '../../core/data/clock_api.dart';
 import '../../core/location/location_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../app/shell_page.dart';
+import '../../core/theme/kit.dart';
 
 final _todayProvider =
     FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
   final api = ref.watch(apiProvider);
-  if (api == null) return null;
-  return api.todayAttendance();
+  return api == null ? null : api.todayAttendance();
+});
+
+final _scheduleProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final api = ref.watch(apiProvider);
+  if (api == null) return const [];
+  final now = DateTime.now();
+  return api
+      .myScheduleMonth('${now.year}-${now.month.toString().padLeft(2, '0')}');
+});
+
+/// 可打卡的門市（含座標與允許半徑）。
+final _storesProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
+  final api = ref.watch(apiProvider);
+  final me = ref.watch(meProvider).value;
+  final id = (me?['id'] as num?)?.toInt();
+  if (api == null || id == null) return const [];
+  return api.clockStores(id);
+});
+
+/// 目前定位。
+final _fixProvider = FutureProvider.autoDispose<LocationFix>((ref) async {
+  return ref.watch(locationServiceProvider).current();
+});
+
+/// 最近的門市與距離。
+class _Nearest {
+  const _Nearest({this.name, this.distance, this.radius});
+
+  final String? name;
+  final int? distance;
+  final int? radius;
+
+  bool get inRange =>
+      distance != null && radius != null && distance! <= radius!;
+}
+
+/// **這個不是用來擋人的** —— 範圍判定在後端（它會輪巡所有授權門市、
+/// GPS 不過改試門市網路 IP）。這裡算距離純粹是讓人在按下去之前就知道
+/// 自己站在哪、差多遠，不要按了才被退。
+final _nearestProvider = Provider.autoDispose<_Nearest>((ref) {
+  final fix = ref.watch(_fixProvider).value;
+  final stores = ref.watch(_storesProvider).value ?? const [];
+  if (fix == null || !fix.ok || stores.isEmpty) return const _Nearest();
+
+  _Nearest? best;
+  for (final s in stores) {
+    if (s is! Map) continue;
+    final lat = (s['lat'] as num?)?.toDouble();
+    final lng = (s['lng'] as num?)?.toDouble();
+    if (lat == null || lng == null) continue;
+    final d =
+        LocationService.distanceMeters(fix.lat!, fix.lng!, lat, lng).round();
+    if (best == null || d < best.distance!) {
+      best = _Nearest(
+        name: '${s['name'] ?? ''}',
+        distance: d,
+        radius: (s['clock_radius'] as num?)?.toInt() ?? 150,
+      );
+    }
+  }
+  return best ?? const _Nearest();
 });
 
 /// 打卡頁。
 ///
-/// 設計原則：整頁只有一個主動作。打開 App → 一眼看到該按什麼 → 按下去 → 結束。
-/// 其餘資訊（狀態、模式、工時）只做輔助，不與主按鈕爭搶注意力。
-///
-/// **範圍判定由後端做。** 這裡只負責取得定位、送出、再把後端的判定原原本本
-/// 講清楚（差幾公尺、哪幾家店、為什麼不過）。前端自己再算一套門檻，
-/// 只會變成第二個真相來源，兩邊一旦不同步就會產生考勤爭議。
+/// 整頁只有一個主動作。其餘資訊（在哪家店、差多遠、班表、模式）
+/// 都是為了讓人在按下去之前就有把握，不是裝飾。
 class ClockPage extends ConsumerStatefulWidget {
   const ClockPage({super.key});
 
@@ -38,42 +98,110 @@ class _ClockPageState extends ConsumerState<ClockPage> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(meProvider);
-    final today = ref.watch(_todayProvider);
+    final d = ref.watch(_todayProvider).value;
+    final sched = ref.watch(_scheduleProvider).value ?? const [];
+    final inAt = _hhmm(d?['clock_in'] as String?);
+    final outAt = _hhmm(d?['clock_out'] as String?);
+    final shift = _shift(sched, Api.workDay());
 
-    return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async => ref.invalidate(_todayProvider),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
-            children: [
-              _Header(name: me.value?['name'] as String?),
-              const SizedBox(height: Gap.lg),
-              _ModeSelector(
+    final phase = inAt == null
+        ? _Phase.clockIn
+        : (outAt == null ? _Phase.clockOut : _Phase.done);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(_todayProvider);
+        ref.invalidate(_fixProvider);
+        ref.invalidate(_storesProvider);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: kNavSpace),
+        children: [
+          SafeArea(
+            bottom: false,
+            child: PageHeader(
+              eyebrow: _todayLabel(),
+              title: '打卡',
+              trailing: HeadPill(
+                switch (phase) {
+                  _Phase.clockIn => '尚未上班',
+                  _Phase.clockOut => '上班中',
+                  _Phase.done => '今日完成',
+                },
+                dotColor: switch (phase) {
+                  _Phase.clockIn => AppColors.warning,
+                  _Phase.clockOut => AppColors.accent,
+                  _Phase.done => AppColors.textMuted,
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(children: [
+              SoftCard(
+                colors: AppColors.greenCard,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Eyebrow('今日紀錄',
+                        detail: shift == null ? null : '班表 $shift',
+                        color: AppColors.accent),
+                    const SizedBox(height: 16),
+                    Row(children: [
+                      Expanded(child: _Stamp(label: '上班', time: inAt)),
+                      Container(
+                          width: 1,
+                          height: 44,
+                          color: Colors.white.withValues(alpha: .85)),
+                      Expanded(child: _Stamp(label: '下班', time: outAt)),
+                    ]),
+                    if (d?['status'] != null) ...[
+                      const SizedBox(height: 12),
+                      InfoRow('狀態', '${d!['status']}',
+                          dot: d['status'] == '正常'
+                              ? AppColors.accent
+                              : AppColors.warning),
+                    ],
+                  ],
+                ),
+              ),
+              const _LocationCard(),
+              _ModeCard(
                 mode: _mode,
                 onChanged: _busy ? null : (m) => setState(() => _mode = m),
               ),
-              const SizedBox(height: Gap.lg),
-              today.when(
-                loading: () => const _LoadingBlock(),
-                error: (e, _) => _ErrorBlock(message: '$e'),
-                data: (d) => _ClockBlock(
-                  data: d,
+              const SizedBox(height: 4),
+              if (phase != _Phase.done)
+                _BigAction(
+                  phase: phase,
                   busy: _busy,
-                  onPunch: _punch,
+                  onTap: () => _punch(phase == _Phase.clockIn
+                      ? ClockAction.clockIn
+                      : ClockAction.clockOut),
+                )
+              else
+                const EmptyState(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: '今天的卡都打完了',
+                  hint: '辛苦了',
                 ),
-              ),
-            ],
+              if (phase == _Phase.clockOut) ...[
+                const SizedBox(height: 12),
+                const Text('下班打卡後無法再修改，確認真的要下班了再按',
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+              ],
+            ]),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  // ───────────────────────────────────────────────────────────
-  // 送出
   // ───────────────────────────────────────────────────────────
   Future<void> _punch(ClockAction action) async {
     if (_busy) return;
@@ -87,12 +215,19 @@ class _ClockPageState extends ConsumerState<ClockPage> {
         return;
       }
 
-      // 外出模式後端免驗位置 —— 不必為了一個不會被用到的值讓使用者多等十幾秒
+      // 外出模式後端免驗位置 —— 不必為了一個不會被用到的值讓人多等十幾秒
       LocationFix? fix;
       if (_mode == ClockMode.normal) {
-        fix = await const LocationService().current();
+        fix = await ref.read(locationServiceProvider).current();
         if (!fix.ok) {
-          final go = await _confirmWithoutLocation(fix.error);
+          final go = await _confirm(
+            title: '無法取得位置',
+            body: '${fix.error?.message ?? '無法取得位置'}\n\n'
+                '仍可送出：若你在門市網路下，系統會改用網路位置判定。\n'
+                '打卡時間一樣會被記錄。',
+            confirmLabel: '仍要打卡',
+            color: AppColors.orange,
+          );
           if (!go) return;
         }
       }
@@ -105,9 +240,18 @@ class _ClockPageState extends ConsumerState<ClockPage> {
         accuracy: fix?.accuracy,
       );
 
-      // GPS 太差 → 問過本人才補送。後端會照打並標 gps_weak，時間一樣算數。
       if (outcome is ClockWeakGps) {
-        final go = await _confirmWeakGps(outcome);
+        final go = await _confirm(
+          title: 'GPS 定位不穩定',
+          body: [
+            outcome.message,
+            ...outcome.reasons,
+            '',
+            '仍要打卡的話，位置僅供參考，打卡時間會照樣記錄。'
+          ].join('\n'),
+          confirmLabel: '仍要打卡',
+          color: AppColors.orange,
+        );
         if (!go) return;
         outcome = await api.punch(
           action: action,
@@ -136,78 +280,37 @@ class _ClockPageState extends ConsumerState<ClockPage> {
         ref.invalidate(_todayProvider);
         final where = outcome.locationName;
         _toast(
-          '$verb打卡成功${where == null || where == '未知' ? '' : ' · $where'}',
-          AppColors.success,
-          Icons.check_circle_rounded,
-        );
-        if (outcome.reminder != null) {
-          await _alert('提醒', outcome.reminder!);
-        }
+            '$verb打卡成功${where == null || where == '未知' ? '' : ' · $where'}',
+            AppColors.green,
+            Icons.check_circle_rounded);
+        if (outcome.reminder != null) await _alert('提醒', outcome.reminder!);
 
       case ClockWeakGps():
-        // 已在 _punch 問過一輪，再回到這裡代表補送後端仍拒絕
         await _alert('打卡未完成', outcome.message);
 
       case ClockOutOfRange():
-        await _outOfRangeDialog(action, outcome);
+        await _outOfRange(action, outcome);
 
       case ClockRejected():
-        // 「今日已打過上班卡」這類 → 畫面可能是舊的，順手刷新讓它說實話
         ref.invalidate(_todayProvider);
         await _alert('打卡未完成', outcome.message);
 
       case ClockOffline():
-        // 不偽裝成功、也不靜默失敗。離線佇列尚未實作，先讓使用者能直接重試。
-        _toast(outcome.message, AppColors.danger, Icons.wifi_off_rounded,
+        _toast(outcome.message, AppColors.red, Icons.wifi_off_rounded,
             action: SnackBarAction(
-              label: '重試',
-              textColor: Colors.white,
-              onPressed: () => _punch(action),
-            ));
+                label: '重試',
+                textColor: Colors.white,
+                onPressed: () => _punch(action)));
     }
   }
 
-  // ───────────────────────────────────────────────────────────
-  // 詢問與提示
-  // ───────────────────────────────────────────────────────────
-
-  /// 定位拿不到時仍允許送出（與 LIFF 行為一致）：門市若設了網路白名單，
-  /// 後端會改用來源 IP 判定。但要先把「位置不會被記錄」講明白。
-  Future<bool> _confirmWithoutLocation(LocationError? err) async {
-    return _confirm(
-      title: '無法取得位置',
-      body: '${err?.message ?? '無法取得位置'}\n\n'
-          '仍可送出：若你在門市網路下，系統會改用網路位置判定。\n'
-          '打卡時間一樣會被記錄。',
-      confirmLabel: '仍要打卡',
-      icon: Icons.location_off_rounded,
-      color: AppColors.warning,
-    );
-  }
-
-  Future<bool> _confirmWeakGps(ClockWeakGps o) async {
-    return _confirm(
-      title: 'GPS 定位不穩定',
-      body: [
-        o.message,
-        ...o.reasons,
-        '',
-        '仍要打卡的話，位置僅供參考，打卡時間會照樣記錄。',
-      ].join('\n'),
-      confirmLabel: '仍要打卡',
-      icon: Icons.gps_off_rounded,
-      color: AppColors.warning,
-    );
-  }
-
-  /// 超出範圍：把後端逐店的判定理由全部攤開，不要只說「不在範圍內」。
-  Future<void> _outOfRangeDialog(ClockAction action, ClockOutOfRange o) async {
+  Future<void> _outOfRange(ClockAction action, ClockOutOfRange o) async {
     if (!mounted) return;
     final useOuting = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.wrong_location_rounded,
-            size: 36, color: AppColors.danger),
+            size: 34, color: AppColors.red),
         title: const Text('不在門市範圍內'),
         content: SingleChildScrollView(
           child: Column(
@@ -216,40 +319,38 @@ class _ClockPageState extends ConsumerState<ClockPage> {
             children: [
               Text(o.message,
                   style: const TextStyle(
-                      fontSize: 16, color: AppColors.textSecondary)),
+                      fontSize: 15, color: AppColors.textSecondary)),
               if (o.reasons.isNotEmpty) ...[
-                const SizedBox(height: Gap.md),
+                const SizedBox(height: 12),
                 for (final r in o.reasons)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: Gap.xs),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Text('· $r',
                         style: const TextStyle(
-                            fontSize: 15, color: AppColors.text)),
+                            fontSize: 14, color: AppColors.text)),
                   ),
               ],
               if (o.authorizedStores.isNotEmpty) ...[
-                const SizedBox(height: Gap.md),
+                const SizedBox(height: 10),
                 Text('你被授權的門市：${o.authorizedStores.join('、')}',
                     style: const TextStyle(
-                        fontSize: 14, color: AppColors.textMuted)),
+                        fontSize: 13, color: AppColors.textMuted)),
               ],
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('知道了'),
-          ),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('知道了')),
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.flight_takeoff_rounded, size: 20),
+            icon: const Icon(Icons.flight_takeoff_rounded, size: 19),
             label: const Text('改用外出打卡'),
           ),
         ],
       ),
     );
-
     if (useOuting == true && mounted) {
       setState(() => _mode = ClockMode.outing);
       await _punch(action);
@@ -260,26 +361,24 @@ class _ClockPageState extends ConsumerState<ClockPage> {
     required String title,
     required String body,
     required String confirmLabel,
-    required IconData icon,
     required Color color,
   }) async {
     if (!mounted) return false;
     final r = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: Icon(icon, size: 36, color: color),
         title: Text(title),
         content: SingleChildScrollView(
           child: Text(body,
               style: const TextStyle(
-                  fontSize: 16, color: AppColors.textSecondary)),
+                  fontSize: 15, height: 1.6, color: AppColors.textSecondary)),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
           FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: color),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(confirmLabel),
           ),
@@ -298,13 +397,11 @@ class _ClockPageState extends ConsumerState<ClockPage> {
         content: SingleChildScrollView(
           child: Text(body,
               style: const TextStyle(
-                  fontSize: 16, color: AppColors.textSecondary)),
+                  fontSize: 15, height: 1.6, color: AppColors.textSecondary)),
         ),
         actions: [
           FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('知道了'),
-          ),
+              onPressed: () => Navigator.pop(ctx), child: const Text('知道了')),
         ],
       ),
     );
@@ -320,139 +417,38 @@ class _ClockPageState extends ConsumerState<ClockPage> {
         duration: const Duration(seconds: 4),
         action: action,
         content: Row(children: [
-          Icon(icon, color: Colors.white, size: 22),
-          const SizedBox(width: Gap.sm),
+          Icon(icon, color: Colors.white, size: 21),
+          const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: const TextStyle(fontSize: 16, color: Colors.white)),
-          ),
+              child: Text(text,
+                  style: const TextStyle(fontSize: 15, color: Colors.white))),
         ]),
       ));
   }
-}
 
-// ─────────────────────────────────────────────────────────────
-// 頁首：問候 + 日期。字級大、資訊少。
-// ─────────────────────────────────────────────────────────────
-class _Header extends StatelessWidget {
-  const _Header({this.name});
-
-  final String? name;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final h = now.hour;
-    final greet = h < 11 ? '早安' : (h < 18 ? '午安' : '晚安');
+  // ───────────────────────────────────────────────────────────
+  static String _todayLabel() {
+    final n = DateTime.now();
     const week = ['一', '二', '三', '四', '五', '六', '日'];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('$greet${name == null ? '' : '，$name'}',
-            style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: Gap.xs),
-        Text('${now.month} 月 ${now.day} 日（${week[now.weekday - 1]}）',
-            style: Theme.of(context).textTheme.bodyMedium),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-// 打卡模式。只有兩種 —— 後端 VALID_MODES 就這兩種，不要自行增加。
-// ─────────────────────────────────────────────────────────────
-class _ModeSelector extends StatelessWidget {
-  const _ModeSelector({required this.mode, required this.onChanged});
-
-  final ClockMode mode;
-  final ValueChanged<ClockMode>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SegmentedButton<ClockMode>(
-          segments: const [
-            ButtonSegment(
-              value: ClockMode.normal,
-              icon: Icon(Icons.store_rounded),
-              label: Text('一般'),
-            ),
-            ButtonSegment(
-              value: ClockMode.outing,
-              icon: Icon(Icons.flight_takeoff_rounded),
-              label: Text('外出'),
-            ),
-          ],
-          selected: {mode},
-          onSelectionChanged:
-              onChanged == null ? null : (s) => onChanged!(s.first),
-        ),
-        const SizedBox(height: Gap.sm),
-        Text(
-          mode == ClockMode.normal
-              ? '須在門市 GPS 範圍或門市網路內'
-              : '免位置驗證，紀錄會標記為「外出」',
-          style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-// 主區塊：一顆大按鈕 + 今日時間
-// ─────────────────────────────────────────────────────────────
-class _ClockBlock extends StatelessWidget {
-  const _ClockBlock({
-    required this.busy,
-    required this.onPunch,
-    this.data,
-  });
-
-  final Map<String, dynamic>? data;
-  final bool busy;
-  final Future<void> Function(ClockAction) onPunch;
-
-  @override
-  Widget build(BuildContext context) {
-    final inAt = _hhmm(data?['clock_in'] as String?);
-    final outAt = _hhmm(data?['clock_out'] as String?);
-
-    // 還沒上班 → 上班卡；已上班未下班 → 下班卡；都打完 → 今日完成
-    final phase = inAt == null
-        ? _Phase.clockIn
-        : (outAt == null ? _Phase.clockOut : _Phase.done);
-
-    return Column(
-      children: [
-        _BigButton(
-          phase: phase,
-          busy: busy,
-          onTap: () => onPunch(phase == _Phase.clockIn
-              ? ClockAction.clockIn
-              : ClockAction.clockOut),
-        ),
-        if (phase == _Phase.clockOut) ...[
-          const SizedBox(height: Gap.sm),
-          const Text('下班打卡後無法再修改，請確認真的要下班了再按',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-        ],
-        const SizedBox(height: Gap.xl),
-        _TimeRow(inAt: inAt, outAt: outAt),
-        if (data != null) ...[
-          const SizedBox(height: Gap.md),
-          _RecordNote(record: data!),
-        ],
-      ],
-    );
+    return '${n.month}/${n.day}（${week[n.weekday - 1]}）';
   }
 
-  /// 後端寫入的是 `HH:MM` 字串（Edge Function 的 timeStr），不是 ISO 時間戳。
-  /// 舊紀錄若存成完整時間也能解析，兩種格式都接得住。
+  static String? _shift(List<Map<String, dynamic>> rows, String date) {
+    String t(dynamic v) {
+      final x = '$v';
+      return x.length >= 5 ? x.substring(0, 5) : x;
+    }
+
+    for (final r in rows) {
+      if ('${r['sched_date']}'.startsWith(date)) {
+        final s = r['start_time'], e = r['end_time'];
+        if (s == null || e == null) return null;
+        return '${t(s)} – ${t(e)}';
+      }
+    }
+    return null;
+  }
+
   static String? _hhmm(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     if (RegExp(r'^\d{1,2}:\d{2}').hasMatch(raw)) {
@@ -468,9 +464,186 @@ class _ClockBlock extends StatelessWidget {
 
 enum _Phase { clockIn, clockOut, done }
 
-/// 全頁唯一的主動作。刻意做到 180dp 高 —— 戶外、趕時間、手濕都按得到。
-class _BigButton extends StatelessWidget {
-  const _BigButton({
+// ─────────────────────────────────────────────────────────────
+/// 位置卡。在哪家店、差多遠、GPS 準不準 —— 按下去之前就要知道。
+class _LocationCard extends ConsumerWidget {
+  const _LocationCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fixAsync = ref.watch(_fixProvider);
+    final near = ref.watch(_nearestProvider);
+    final fix = fixAsync.value;
+
+    final (chipText, chipColor) = fixAsync.isLoading
+        ? ('定位中…', AppColors.textSecondary)
+        : (fix == null || !fix.ok)
+            ? ('定位失敗', AppColors.red)
+            : near.name == null
+                ? ('無法比對門市', AppColors.orange)
+                : near.inRange
+                    ? ('在範圍內', AppColors.green)
+                    : ('超出範圍', AppColors.red);
+
+    return SoftCard(
+      colors: AppColors.plainCard,
+      framed: false,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Eyebrow('目前位置', color: AppColors.textSecondary)),
+          StatusChip(chipText, color: chipColor),
+        ]),
+        const SizedBox(height: 10),
+        if (fixAsync.isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: SizedBox(
+                height: 18,
+                width: 18,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (fix == null || !fix.ok)
+          Column(children: [
+            Text(fix?.error?.message ?? '無法取得位置',
+                style: const TextStyle(
+                    fontSize: 13.5, height: 1.5, color: AppColors.textMuted)),
+            const SizedBox(height: 10),
+            PillButton('重新定位',
+                primary: false,
+                arrow: false,
+                onPressed: () => ref.invalidate(_fixProvider)),
+          ])
+        else ...[
+          if (near.name != null) ...[
+            InfoRow('最近門市', near.name!),
+            InfoRow(
+              '距離',
+              '${near.distance} 公尺（允許 ${near.radius}m）',
+              valueColor: near.inRange ? AppColors.green : AppColors.red,
+            ),
+          ] else
+            const InfoRow('最近門市', '門市未設定座標',
+                valueColor: AppColors.textMuted),
+          InfoRow(
+            'GPS 精度',
+            '${fix.accuracy?.round() ?? '—'} 公尺',
+            valueColor: fix.weak ? AppColors.orange : null,
+          ),
+          if (fix.weak)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+              decoration: BoxDecoration(
+                color: AppColors.warningDim,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text('GPS 訊號較弱，定位僅供參考。仍可打卡，時間照樣記錄。',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.6,
+                      color: AppColors.warning)),
+            ),
+        ],
+      ]),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({required this.mode, required this.onChanged});
+
+  final ClockMode mode;
+  final ValueChanged<ClockMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      colors: AppColors.plainCard,
+      framed: false,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Eyebrow('打卡模式'),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+              child: _ModeChip(
+                  label: '一般',
+                  icon: Icons.store_rounded,
+                  selected: mode == ClockMode.normal,
+                  onTap: onChanged == null
+                      ? null
+                      : () => onChanged!(ClockMode.normal))),
+          const SizedBox(width: 8),
+          Expanded(
+              child: _ModeChip(
+                  label: '外出',
+                  icon: Icons.flight_takeoff_rounded,
+                  selected: mode == ClockMode.outing,
+                  onTap: onChanged == null
+                      ? null
+                      : () => onChanged!(ClockMode.outing))),
+        ]),
+        const SizedBox(height: 10),
+        Text(
+          mode == ClockMode.normal
+              ? '須在門市 GPS 範圍或門市網路內'
+              : '免位置驗證，紀錄會標記為「外出」',
+          style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ModeChip extends StatelessWidget {
+  const _ModeChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = selected ? AppColors.accent : AppColors.textMuted;
+    return Material(
+      color: selected ? AppColors.accentDim : AppColors.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          height: 46,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+                color: selected ? AppColors.accent : AppColors.border,
+                width: selected ? 1.5 : 1),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 18, color: c),
+            const SizedBox(width: 7),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w800, color: c)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+/// 主動作。刻意做大 —— 戶外、趕時間、手濕都按得到。
+class _BigAction extends StatelessWidget {
+  const _BigAction({
     required this.phase,
     required this.busy,
     required this.onTap,
@@ -483,52 +656,62 @@ class _BigButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon, color) = switch (phase) {
-      _Phase.clockIn => ('上班打卡', Icons.login_rounded, AppColors.primary),
-      _Phase.clockOut => ('下班打卡', Icons.logout_rounded, AppColors.warning),
-      _Phase.done => ('今日已完成', Icons.check_circle_rounded, AppColors.success),
+      _Phase.clockIn => ('上班打卡', Icons.login_rounded, AppColors.accent),
+      _Phase.clockOut => ('下班打卡', Icons.logout_rounded, AppColors.text),
+      _Phase.done =>
+        ('今日已完成', Icons.check_rounded, AppColors.textSecondary),
     };
-    final done = phase == _Phase.done;
-    final enabled = !done && !busy;
-    final fg = done ? AppColors.success : Colors.white;
 
-    return Semantics(
-      button: enabled,
-      label: busy ? '打卡送出中' : label,
-      child: Material(
-        color: done ? AppColors.successSoft : color,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: enabled ? onTap : null,
-          child: SizedBox(
-            height: 180,
-            width: double.infinity,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: busy
-                  ? const [
-                      SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 4),
-                      ),
-                      SizedBox(height: Gap.md),
-                      Text('送出中…',
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                    ]
-                  : [
-                      Icon(icon, size: 56, color: fg),
-                      const SizedBox(height: Gap.md),
-                      Text(label,
-                          style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: fg)),
-                    ],
+    return Opacity(
+      opacity: busy ? .6 : 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: busy
+              ? null
+              : [
+                  BoxShadow(
+                      color: color.withValues(alpha: .32),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8)),
+                ],
+        ),
+        child: Material(
+          color: color,
+          borderRadius: BorderRadius.circular(28),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: busy ? null : onTap,
+            child: SizedBox(
+              height: 112,
+              width: double.infinity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: busy
+                    ? const [
+                        SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 3)),
+                        SizedBox(height: 10),
+                        Text('送出中…',
+                            style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white)),
+                      ]
+                    : [
+                        Icon(icon, size: 34, color: Colors.white),
+                        const SizedBox(height: 7),
+                        Text(label,
+                            style: const TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                                color: Colors.white)),
+                      ],
+              ),
             ),
           ),
         ),
@@ -537,173 +720,30 @@ class _BigButton extends StatelessWidget {
   }
 }
 
-/// 今日上下班時間。顏色 + 圖示 + 文字三重表達，不單靠顏色。
-class _TimeRow extends StatelessWidget {
-  const _TimeRow({this.inAt, this.outAt});
-
-  final String? inAt;
-  final String? outAt;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-            child: _TimeCard(
-                label: '上班',
-                time: inAt,
-                icon: Icons.login_rounded,
-                color: AppColors.primary)),
-        const SizedBox(width: Gap.md),
-        Expanded(
-            child: _TimeCard(
-                label: '下班',
-                time: outAt,
-                icon: Icons.logout_rounded,
-                color: AppColors.warning)),
-      ],
-    );
-  }
-}
-
-class _TimeCard extends StatelessWidget {
-  const _TimeCard({
-    required this.label,
-    required this.time,
-    required this.icon,
-    required this.color,
-  });
+/// 上下班時間。
+class _Stamp extends StatelessWidget {
+  const _Stamp({required this.label, required this.time});
 
   final String label;
   final String? time;
-  final IconData icon;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final has = time != null;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: Gap.lg, horizontal: Gap.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: has ? color : AppColors.textMuted),
-              const SizedBox(width: Gap.sm),
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary)),
-            ],
-          ),
-          const SizedBox(height: Gap.sm),
-          Text(time ?? '未打卡',
-              style: TextStyle(
-                fontSize: has ? 28 : 18,
-                fontWeight: FontWeight.w700,
-                color: has ? AppColors.text : AppColors.textMuted,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              )),
-        ],
-      ),
-    );
-  }
-}
-
-/// 今日紀錄的補充資訊：狀態、打卡模式、工時。
-class _RecordNote extends StatelessWidget {
-  const _RecordNote({required this.record});
-
-  final Map<String, dynamic> record;
-
-  @override
-  Widget build(BuildContext context) {
-    final bits = <String>[];
-
-    final status = record['status'] as String?;
-    if (status != null && status.isNotEmpty) bits.add(status);
-
-    final outing = record['clock_in_mode'] == 'outing' ||
-        record['clock_out_mode'] == 'outing';
-    if (outing && !bits.contains('外出')) bits.add('外出');
-
-    final hours = record['total_hours'];
-    if (hours != null && '$hours' != '0') bits.add('工時 $hours 小時');
-
-    if (bits.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.all(Gap.md),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.event_note_rounded,
-              size: 20, color: AppColors.textSecondary),
-          const SizedBox(width: Gap.sm),
-          Expanded(
-            child: Text('今日紀錄：${bits.join(' · ')}',
-                style: const TextStyle(
-                    fontSize: 15, color: AppColors.textSecondary)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoadingBlock extends StatelessWidget {
-  const _LoadingBlock();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 72),
-      child: Center(child: CircularProgressIndicator()),
-    );
-  }
-}
-
-class _ErrorBlock extends StatelessWidget {
-  const _ErrorBlock({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(Gap.lg),
-      decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(children: [
-            Icon(Icons.error_outline_rounded, color: AppColors.danger),
-            SizedBox(width: Gap.sm),
-            Text('讀取失敗',
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.danger)),
-          ]),
-          const SizedBox(height: Gap.sm),
-          Text(message,
-              style:
-                  const TextStyle(fontSize: 14, color: AppColors.textSecondary)),
-        ],
-      ),
-    );
+    return Column(children: [
+      Text(label,
+          style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textMuted)),
+      const SizedBox(height: 5),
+      Text(time ?? '—',
+          style: TextStyle(
+              fontSize: 29,
+              fontWeight: FontWeight.w700,
+              height: 1.1,
+              letterSpacing: -.8,
+              color: has ? AppColors.text : AppColors.textMuted)),
+    ]);
   }
 }

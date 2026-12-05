@@ -14,77 +14,83 @@ import 'package:google_fonts/google_fonts.dart';
 /// 其餘一律跟著樣稿：半透明彩色淡底（而非實色）、15px 圓角、柔和雙層陰影、
 /// 區塊標題用極重字重、主按鈕走漸層。這幾項就是「有設計過」與「沒有」的差別。
 abstract final class AppColors {
-  // 取自 2026-08-21 的「員工待辦_新版」樣稿 —— 最新一版的設計語言，
-  // 比七月那份首頁草稿乾淨：只有四個強調色，淡底是實色淺彩而非半透明，
-  // 也沒有等寬字／點線／大寫字距那套終端機風。
+  // 暖紙基調 + 單一墨綠強調色。
   //
-  // 與網頁版 ERP 的淺色主題同一個色相家族，兩邊看起來是同一個系統。
+  // 藍灰底是後台管理介面的味道；暖中性才有「有人設計過」的感覺。
+  // 強調色只有一個，而且只用在真正要人注意的地方 —— 顏色一多就變雜訊。
 
   // ── 底層 ──
-  static const bg = Color(0xFFF1F4F8);
-  static const page = Color(0xFFF1F4F8);
+  static const bg = Color(0xFFFBFAF6);      // 暖紙白
+  static const page = bg;
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF7F9FC); // 說明框
-  static const track = Color(0xFFEEF2F7);      // 進度條底、灰色 chip
+  static const surfaceAlt = Color(0xFFF5F3ED);
+  static const track = Color(0xFFEBE8E0);
 
-  static const border = Color(0xFFE6EAF0);
-  static const borderStrong = Color(0xFFCBD3E0);
+  static const border = Color(0x1A17150F);  // 髮絲線
+  static const borderStrong = Color(0x3317150F);
 
   // ── 文字 ──
-  static const text = Color(0xFF0F172A);
-  static const textSecondary = Color(0xFF475569);
-  static const textMuted = Color(0xFF94A3B8);
-  static const textTertiary = Color(0xFF475569);
+  static const text = Color(0xFF17150F);
+  static const textSecondary = Color(0xFF5D584C);
+  static const textMuted = Color(0xFF96907F);
+  static const textTertiary = Color(0xFF5D584C);
 
-  // ── 強調色（四個就夠；顏色越多越像雜訊）──
-  static const cyan = Color(0xFF06B6D4);
-  static const red = Color(0xFFDC2626);
-  static const orange = Color(0xFFD97706);
-  static const green = Color(0xFF16A34A);
+  // ── 唯一強調色：墨綠 ──
+  static const accent = Color(0xFF2F6B52);
+  static const brand = accent;
+  static const primary = accent;
+  static const cyan = accent;
+  static const green = accent;
 
-  /// 僅用於區分單據類別，不表達狀態
-  static const blue = Color(0xFF2563EB);
-  static const purple = Color(0xFF7C3AED);
-  static const pink = Color(0xFFDB2777);
-  static const yellow = orange;
-
-  // ── 語意別名 ──
-  static const brand = cyan;
-  static const primary = cyan;
-  static const success = green;
-  static const warning = orange;
-  static const danger = red;
-  static const info = blue;
+  // ── 狀態色：沉穩版，不用螢光 ──
+  static const danger = Color(0xFFB3472F);   // 磚紅
+  static const red = danger;
+  static const warning = Color(0xFF8A6126);  // 赭黃
+  static const orange = warning;
+  static const amber = warning;
+  static const yellow = warning;
+  static const info = Color(0xFF3C5A80);     // 靛藍
+  static const blue = info;
+  static const purple = Color(0xFF5E4C7A);
   static const violet = purple;
-  static const amber = orange;
+  static const pink = Color(0xFF8A4A5C);
+  static const success = accent;
 
-  // ── 淡底：實色淺彩，不是半透明 ──
-  // 半透明疊在不同背景上會變色；實色在任何位置都一致，而且更乾淨。
-  static const cyanDim = Color(0xFFE0F7FB);
-  static const redDim = Color(0xFFFDECEC);
-  static const orangeDim = Color(0xFFFDF2E3);
-  static const greenDim = Color(0xFFE8F6EC);
-  static const blueDim = Color(0xFFE8EEFD);
-  static const purpleDim = Color(0xFFF0EAFD);
-  static const pinkDim = Color(0xFFFCE8F1);
+  // ── 卡片漸層：每種用途一組，三階加柔光層才有空氣感 ──
+  static const greenCard = [
+    Color(0xFFF2F7EF), Color(0xFFDCE8DB), Color(0xFFCEDFCF),
+  ];
+  static const sandCard = [
+    Color(0xFFFEF8EE), Color(0xFFF7E8CF), Color(0xFFF2DCBB),
+  ];
+  static const blueCard = [
+    Color(0xFFF2F5FA), Color(0xFFE2E9F4), Color(0xFFD5DFEF),
+  ];
+  static const plainCard = [Color(0xFFFFFFFF), Color(0xFFF7F5EF)];
 
-  static const brandSoft = cyanDim;
-  static const primarySoft = cyanDim;
-  static const successSoft = greenDim;
-  static const warningSoft = orangeDim;
-  static const dangerSoft = redDim;
-  static const infoSoft = blueDim;
+  // ── 淡底（chip / 圖示底）──
+  static const accentDim = Color(0xFFE6F0EA);
+  static const dangerDim = Color(0xFFF8E9E5);
+  static const warningDim = Color(0xFFF7EEDF);
+  static const infoDim = Color(0xFFE9EEF6);
+  static const purpleDim = Color(0xFFEEEAF4);
+  static const pinkDim = Color(0xFFF6EAEE);
+
+  static const brandSoft = accentDim;
+  static const primarySoft = accentDim;
+  static const successSoft = accentDim;
+  static const dangerSoft = dangerDim;
+  static const warningSoft = warningDim;
+  static const orangeSoft = warningDim;
+  static const infoSoft = infoDim;
   static const purpleSoft = purpleDim;
-  static const orangeSoft = orangeDim;
-  static const pinkSoft = pinkDim;
 
   /// 取某個強調色對應的淡底
   static Color dimOf(Color c) {
-    if (c == cyan) return cyanDim;
-    if (c == red) return redDim;
-    if (c == orange) return orangeDim;
-    if (c == green) return greenDim;
-    if (c == blue) return blueDim;
+    if (c == accent) return accentDim;
+    if (c == danger) return dangerDim;
+    if (c == warning) return warningDim;
+    if (c == info) return infoDim;
     if (c == purple) return purpleDim;
     if (c == pink) return pinkDim;
     return track;

@@ -89,6 +89,32 @@ class Api {
     return r is Map ? Map<String, dynamic>.from(r) : null;
   }
 
+  // ── 簽核鏈 ─────────────────────────────────────────────────────────
+  /// 一張單的完整簽核鏈：每一關是誰、狀態、花多久、駁回原因。
+  ///
+  /// 這支不收 line_user_id —— 收的是單別與單號。
+  Future<List<Map<String, dynamic>>> requestChain(String type, int id) async {
+    final r = await _db.rpc('liff_get_request_chain',
+        params: {'p_type': type, 'p_id': id});
+    if (r is List) return _rows(r);
+    if (r is Map && r['steps'] is List) return _rows(r['steps']);
+    return const [];
+  }
+
+  /// 我送出過的單與目前進度。一般員工的「通知」頁主要看這個 ——
+  /// 他們沒有簽核權，待我處理永遠是空的。
+  Future<List<Map<String, dynamic>>> mySubmissions() async {
+    final r = await _rpc('liff_list_my_submissions');
+    if (r is List) return _rows(r);
+    if (r is Map) {
+      // 有些 liff_* 會包一層信封
+      for (final k in const ['items', 'rows', 'data', 'submissions']) {
+        if (r[k] is List) return _rows(r[k]);
+      }
+    }
+    return const [];
+  }
+
   // ── 薪資 ───────────────────────────────────────────────────────────
   /// 薪資紀錄。
   ///

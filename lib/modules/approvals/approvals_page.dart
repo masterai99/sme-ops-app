@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../core/data/approval_api.dart';
+import '../../app/shell_page.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/kit.dart';
+
+/// 我送出過的單與進度。一般員工沒有簽核權，這才是他們的「通知」。
+final _mineProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final api = ref.watch(apiProvider);
+  return api == null ? const [] : api.mySubmissions();
+});
 
 final _pendingProvider =
     FutureProvider.autoDispose<List<PendingItem>>((ref) async {
@@ -38,35 +48,72 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
   Widget build(BuildContext context) {
     final pending = ref.watch(_pendingProvider);
 
-    return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async => ref.refresh(_pendingProvider.future),
-          child: pending.when(
-            loading: () => const _Centered(child: CircularProgressIndicator()),
-            error: (e, _) => _ErrorView(
-              message: '$e',
-              onRetry: () => ref.invalidate(_pendingProvider),
-            ),
-            data: (items) => items.isEmpty
-                ? const _EmptyView()
-                : ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                        Gap.md, Gap.md, Gap.md, Gap.xl),
-                    itemCount: items.length + 1,
-                    itemBuilder: (_, i) {
-                      if (i == 0) return _Header(count: items.length);
-                      final item = items[i - 1];
-                      return _ItemCard(
+    return RefreshIndicator(
+      onRefresh: () async => ref.refresh(_pendingProvider.future),
+      child: pending.when(
+        loading: () => const _Centered(child: CircularProgressIndicator()),
+        error: (e, _) => _ErrorView(
+          message: '$e',
+          onRetry: () => ref.invalidate(_pendingProvider),
+        ),
+        data: (items) {
+          final mine = ref.watch(_mineProvider).value ?? const [];
+
+          // 依單別分組。一整列不分類時，主管要自己在腦中歸類，很累。
+          final groups = <String, List<PendingItem>>{};
+          for (final i in items) {
+            groups.putIfAbsent(_groupOf(i.kind), () => []).add(i);
+          }
+
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: kNavSpace),
+            children: [
+              SafeArea(
+                bottom: false,
+                child: PageHeader(
+                  eyebrow: items.isEmpty
+                      ? '你送出的單會顯示在這裡'
+                      : '最久的排在最前面',
+                  title: '通知',
+                  trailing: items.isEmpty
+                      ? null
+                      : HeadPill('待簽 ${items.length}',
+                          dotColor: AppColors.warning),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(children: [
+                  // ── 待我處理（有簽核權才會有東西）──
+                  for (final g in groups.entries) ...[
+                    SectionLabel('待我處理　${g.key}',
+                        trailing: '${g.value.length} 件'),
+                    for (final item in g.value)
+                      _ItemCard(
                         item: item,
                         busy: _busy.contains(_key(item)),
                         onDecide: (approve) => _decide(item, approve),
-                      );
-                    },
-                  ),
-          ),
-        ),
+                      ),
+                  ],
+
+                  // ── 我送出的單 ──
+                  if (mine.isNotEmpty) ...[
+                    SectionLabel('我送出的單', trailing: '${mine.length} 件'),
+                    for (final m in mine.take(10)) _MineRow(row: m),
+                  ],
+
+                  if (items.isEmpty && mine.isEmpty)
+                    const EmptyState(
+                        icon: Icons.notifications_none_outlined,
+                        title: '目前沒有通知',
+                        hint: '你送出的單、待你處理的事都會顯示在這裡'),
+                ]),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -203,29 +250,6 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
 }
 
 // ─────────────────────────────────────────────────────────────
-class _Header extends StatelessWidget {
-  const _Header({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.xs, Gap.xs, Gap.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('待我處理',
-              style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: Gap.xs),
-          Text('$count 件 · 最久的排在最前面',
-              style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
-        ],
-      ),
-    );
-  }
-}
-
 class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
@@ -239,168 +263,115 @@ class _ItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blocked = item.isSelfApprove;
+    final waited = item.createdAt == null
+        ? null
+        : DateTime.now().difference(item.createdAt!);
+    final days = waited?.inDays ?? 0;
+    final hot = days >= 2;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: Gap.md),
-      padding: const EdgeInsets.all(Gap.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            _Pill(text: item.kind.label),
-            const Spacer(),
-            if (item.createdAt != null)
-              Text(_waited(item.createdAt!),
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textMuted)),
-          ]),
-          const SizedBox(height: Gap.sm),
-          Text(item.title,
+    return SoftCard(
+      colors: hot ? AppColors.sandCard : AppColors.plainCard,
+      framed: hot,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      onTap: () => context.push('/approval', extra: item),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // 第一行：單別 + 等多久
+        // 清單是用來「掃」的，所以欄位要結構化 —— 誰、什麼單、多久、哪一關
+        // 一眼比對得出來。人話長句留給首頁那張單一事項的卡。
+        Row(children: [
+          StatusChip(item.kind.label, color: _colorOf(item.kind)),
+          const Spacer(),
+          if (waited != null)
+            Text(
+              days >= 1
+                  ? '已等 $days 天'
+                  : (waited.inHours >= 1 ? '${waited.inHours} 小時前' : '剛送出'),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: hot ? FontWeight.w700 : FontWeight.w600,
+                color: hot ? AppColors.danger : AppColors.textMuted,
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+
+        // 申請人 · 單別
+        Text(item.title,
+            style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                height: 1.3,
+                color: AppColors.text)),
+
+        // 單據內容：日期、時數、金額、事由
+        if (item.subtitle != null) ...[
+          const SizedBox(height: 5),
+          Text(item.subtitle!,
               style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text)),
-          if (item.subtitle != null) ...[
-            const SizedBox(height: Gap.xs),
-            Text(item.subtitle!,
-                style: const TextStyle(
-                    fontSize: 15, color: AppColors.textSecondary, height: 1.45)),
-          ],
-          if (item.stepLabel != null) ...[
-            const SizedBox(height: Gap.sm),
-            Row(children: [
-              const Icon(Icons.account_tree_outlined,
-                  size: 16, color: AppColors.textMuted),
-              const SizedBox(width: Gap.xs),
-              Text('你這關：${item.stepLabel}',
-                  style: const TextStyle(
-                      fontSize: 13.5, color: AppColors.textMuted)),
-            ]),
-          ],
-          const SizedBox(height: Gap.md),
-          if (blocked)
-            // 後端會擋自己簽自己的單。與其讓人按了才失敗，不如先說清楚。
-            Container(
-              padding: const EdgeInsets.all(Gap.sm),
-              decoration: BoxDecoration(
-                color: AppColors.warningSoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(children: [
-                Icon(Icons.info_outline_rounded,
-                    size: 18, color: AppColors.warning),
-                SizedBox(width: Gap.sm),
-                Expanded(
-                  child: Text('這是你自己送的單，需要由其他人簽核',
-                      style:
-                          TextStyle(fontSize: 13.5, color: AppColors.warning)),
-                ),
-              ]),
-            )
-          else
-            Row(children: [
-              Expanded(
-                child: SizedBox(
-                  height: kTouchMin,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        side: const BorderSide(color: AppColors.danger)),
-                    onPressed: busy ? null : () => onDecide(false),
-                    icon: const Icon(Icons.undo_rounded, size: 20),
-                    label: const Text('退回',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: SizedBox(
-                  height: kTouchMin,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.success),
-                    onPressed: busy ? null : () => onDecide(true),
-                    icon: busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.check_rounded, size: 20),
-                    label: Text(busy ? '送出中' : '核准',
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ),
-            ]),
+                  fontSize: 13.5,
+                  height: 1.6,
+                  color: AppColors.textSecondary)),
         ],
-      ),
+
+        // 我在這張單的哪一關
+        if (item.stepLabel != null) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.account_tree_outlined,
+                size: 15, color: AppColors.textMuted),
+            const SizedBox(width: 5),
+            Text('你這關：${item.stepLabel}',
+                style: const TextStyle(
+                    fontSize: 12.5, color: AppColors.textMuted)),
+          ]),
+        ],
+
+        const SizedBox(height: 14),
+        if (item.isSelfApprove)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: AppColors.warningDim,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded,
+                  size: 16, color: AppColors.warning),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text('這是你自己送的單，需要由其他人簽核',
+                    style:
+                        TextStyle(fontSize: 12.5, color: AppColors.warning)),
+              ),
+            ]),
+          )
+        else
+          Row(children: [
+            PillButton('核准',
+                arrow: false,
+                busy: busy,
+                onPressed: busy ? null : () => onDecide(true)),
+            const SizedBox(width: 10),
+            PillButton('退回',
+                primary: false,
+                arrow: false,
+                onPressed: busy ? null : () => onDecide(false)),
+          ]),
+      ]),
     );
   }
 
-  /// 等越久越該先處理，所以顯示的是「等了多久」而不是建立日期。
-  static String _waited(DateTime t) {
-    final d = DateTime.now().difference(t);
-    if (d.inDays >= 1) return '已等 ${d.inDays} 天';
-    if (d.inHours >= 1) return '已等 ${d.inHours} 小時';
-    return '剛送出';
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(text,
-          style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary)),
-    );
-  }
-}
-
-class _EmptyView extends StatelessWidget {
-  const _EmptyView();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        SizedBox(height: MediaQuery.of(context).size.height * .22),
-        const Icon(Icons.inbox_rounded, size: 64, color: AppColors.textMuted),
-        const SizedBox(height: Gap.md),
-        const Center(
-          child: Text('目前沒有待你處理的事項',
-              style: TextStyle(fontSize: 17, color: AppColors.textSecondary)),
-        ),
-        const SizedBox(height: Gap.xs),
-        const Center(
-          child: Text('下拉可重新整理',
-              style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-        ),
-      ],
-    );
-  }
+  static Color _colorOf(ApprovalKind k) => switch (k) {
+        ApprovalKind.leave => AppColors.info,
+        ApprovalKind.overtime => AppColors.warning,
+        ApprovalKind.correction => AppColors.accent,
+        ApprovalKind.offRequest ||
+        ApprovalKind.shiftSwapPeer ||
+        ApprovalKind.shiftSwapManager =>
+          AppColors.purple,
+        _ => AppColors.pink,
+      };
 }
 
 class _ErrorView extends StatelessWidget {
@@ -463,4 +434,77 @@ class _Centered extends StatelessWidget {
         SizedBox(height: MediaQuery.of(context).size.height * .35),
         Center(child: child),
       ]);
+}
+
+/// 單別 → 分類。與「＋申請」的分組一致，兩邊講同一套話。
+String _groupOf(ApprovalKind k) => switch (k) {
+      ApprovalKind.leave ||
+      ApprovalKind.overtime ||
+      ApprovalKind.correction =>
+        '出勤',
+      ApprovalKind.offRequest ||
+      ApprovalKind.shiftSwapPeer ||
+      ApprovalKind.shiftSwapManager =>
+        '排班',
+      ApprovalKind.resignation ||
+      ApprovalKind.loa ||
+      ApprovalKind.transfer ||
+      ApprovalKind.headcount =>
+        '人事',
+      _ => '其他',
+    };
+
+/// 我送出的單：一列顯示進度，點開看完整簽核鏈。
+class _MineRow extends StatelessWidget {
+  const _MineRow({required this.row});
+
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = '${row['status'] ?? ''}';
+    final color = switch (status) {
+      '已核准' || '已完成' || '已核銷' => AppColors.accent,
+      '已退回' || '已駁回' || '已拒絕' => AppColors.danger,
+      _ => AppColors.warning,
+    };
+    final type = '${row['type'] ?? row['request_type'] ?? '申請'}';
+    final step = row['current_step'], total = row['total_steps'];
+
+    return SoftCard(
+      framed: false,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$type${row['id'] == null ? '' : ' #${row['id']}'}',
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text)),
+              if (row['start_date'] != null || row['date'] != null) ...[
+                const SizedBox(height: 3),
+                Text('${row['start_date'] ?? row['date']}',
+                    style: const TextStyle(
+                        fontSize: 12.5, color: AppColors.textMuted)),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          StatusChip(status.isEmpty ? '處理中' : status, color: color),
+          if (step != null && total != null) ...[
+            const SizedBox(height: 5),
+            Text('第 $step 關／共 $total 關',
+                style: const TextStyle(
+                    fontSize: 11.5, color: AppColors.textMuted)),
+          ],
+        ]),
+      ]),
+    );
+  }
 }

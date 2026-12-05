@@ -45,6 +45,16 @@ enum ApprovalKind {
 
   /// 送進 `hr_chain_approve` 的 `p_table`
   final String? hrTable;
+
+  /// 送進 `liff_get_request_chain` 的 `p_type`。
+  ///
+  /// 那支接受：leave / overtime / correction / trip / expense_request /
+  /// expense / form_submission / resignation / loa / transfer / headcount。
+  /// 不在清單內的（希望休、換班、調撥、任務確認）沒有簽核鏈可查，回 null。
+  String? get chainType {
+    if (this == ApprovalKind.formSubmission) return 'form_submission';
+    return rpcType ?? hrTable;
+  }
 }
 
 /// 簽核動作要打哪一支 RPC。七種單據走五支，不是一支。

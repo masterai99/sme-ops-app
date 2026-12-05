@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/api.dart';
 import '../data/approval_api.dart';
 import '../data/clock_api.dart';
+import '../location/location_service.dart';
 import 'line_login.dart';
 import 'permissions.dart';
 import 'session_store.dart';
@@ -53,6 +54,11 @@ final approvalApiProvider = Provider<ApprovalApi?>((ref) {
   final me = ref.watch(meProvider).value;
   return ApprovalApi(id, employeeId: (me?['id'] as num?)?.toInt());
 });
+
+/// 定位服務。做成 provider 是為了能在 demo 模式換成假的 ——
+/// 模擬器拿不到有意義的座標，不換掉就永遠看不到「距門市幾公尺」長什麼樣。
+final locationServiceProvider =
+    Provider<LocationService>((_) => const LocationService());
 
 /// 打卡專用存取層（走 `clock-in` Edge Function，不是 RPC）。
 ///

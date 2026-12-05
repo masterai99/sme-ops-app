@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../core/auth/permissions.dart';
+import '../../app/shell_page.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/kit.dart';
 
 /// 一個功能入口。
 ///
@@ -114,42 +116,31 @@ class _Wall extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.xl),
+      padding: const EdgeInsets.only(bottom: kNavSpace),
       children: [
-        Text(name ?? '功能', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: Gap.xs),
-        Text(
-          perms.complete
-              ? '顯示的是你有權限的功能'
-              : '權限清單不完整，部分功能可能未顯示',
-          style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
+        SafeArea(
+          bottom: false,
+          child: PageHeader(
+            eyebrow: perms.complete ? '你有權限的功能' : '權限清單不完整，部分功能可能未顯示',
+            title: name ?? '我的',
+          ),
         ),
-        const SizedBox(height: Gap.lg),
-        for (final s in sections) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.sm, top: Gap.xs),
-            child: Text(s.title,
-                style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary)),
-          ),
-          _Grid(entries: s.entries),
-          const SizedBox(height: Gap.lg),
-        ],
-        const Divider(),
-        const SizedBox(height: Gap.sm),
-        SizedBox(
-          height: kTouchMin,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger)),
-            onPressed: onSignOut,
-            icon: const Icon(Icons.logout_rounded, size: 20),
-            label: const Text('登出',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(children: [
+            for (final s in sections) ...[
+              SectionLabel(s.title),
+              _Grid(entries: s.entries),
+            ],
+            const SizedBox(height: 18),
+            PillButton('登出',
+                primary: false,
+                arrow: false,
+                expand: true,
+                color: null,
+                onPressed: onSignOut),
+          ]),
         ),
       ],
     );
