@@ -240,7 +240,8 @@ class _ApprovalDetailPageState extends ConsumerState<ApprovalDetailPage> {
 
     String? reason;
     if (!approve) {
-      reason = await _askReason();
+      reason = await askRejectReason(context,
+          subject: widget.item.title);
       if (reason == null) return;
     } else {
       final ok = await showDialog<bool>(
@@ -290,43 +291,6 @@ class _ApprovalDetailPageState extends ConsumerState<ApprovalDetailPage> {
     }
   }
 
-  /// 退回原因在同一個畫面填完就送。
-  Future<String?> _askReason() async {
-    final ctrl = TextEditingController();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('退回'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: '退回原因（必填）',
-              hintText: '申請人會看到，並可修改後重送',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () {
-              final t = ctrl.text.trim();
-              if (t.isEmpty) return;
-              Navigator.pop(ctx, t);
-            },
-            child: const Text('送出退回'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return r;
-  }
 }
 
 class _TopBar extends StatelessWidget {

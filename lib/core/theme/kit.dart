@@ -755,3 +755,102 @@ class FieldRow extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────
+// 退回原因
+// ─────────────────────────────────────────────────────────────
+
+/// 問退回原因。回傳 null 代表使用者取消。
+///
+/// **controller 必須由對話框自己持有。** 先前的寫法是在 `await showDialog`
+/// 之後立刻 `ctrl.dispose()` —— 但那個 Future 在對話框「開始關閉」時就回傳了，
+/// 關閉動畫還在跑、裡面的 TextField 還活著，於是變成依賴一個已銷毀的物件，
+/// 觸發 `_dependents.isEmpty` 斷言整頁紅屏。
+Future<String?> askRejectReason(
+  BuildContext context, {
+  String title = '退回',
+  String? subject,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _RejectDialog(title: title, subject: subject),
+  );
+}
+
+class _RejectDialog extends StatefulWidget {
+  const _RejectDialog({required this.title, this.subject});
+
+  final String title;
+  final String? subject;
+
+  @override
+  State<_RejectDialog> createState() => _RejectDialogState();
+}
+
+class _RejectDialogState extends State<_RejectDialog> {
+  final _ctrl = TextEditingController();
+  bool _empty = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(() {
+      final e = _ctrl.text.trim().isEmpty;
+      if (e != _empty) setState(() => _empty = e);
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(widget.title,
+          style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.subject != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(widget.subject!,
+                style: const TextStyle(
+                    fontSize: 14, color: AppColors.textSecondary)),
+          ),
+          const SizedBox(height: 12),
+        ],
+        TextField(
+          controller: _ctrl,
+          autofocus: true,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: '退回原因（必填）',
+            hintText: '申請人會看到，並可修改後重送',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ]),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          // 空的就不給送，不用再跳一個錯誤框
+          onPressed: _empty
+              ? null
+              : () => Navigator.pop(context, _ctrl.text.trim()),
+          child: const Text('送出退回'),
+        ),
+      ],
+    );
+  }
+}

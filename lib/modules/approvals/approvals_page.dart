@@ -127,7 +127,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
       final ok = await _confirmApprove(item);
       if (ok != true) return;
     } else {
-      reason = await _askReason(item);
+      reason = await askRejectReason(context, subject: item.title);
       if (reason == null) return; // 使用者取消
     }
 
@@ -183,54 +183,6 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
     );
   }
 
-  /// 退回原因在同一個畫面填完就送。
-  /// LINE 上是「先按退回、再等你打字」的兩段式，中間斷掉就卡住了。
-  Future<String?> _askReason(PendingItem item) async {
-    final ctrl = TextEditingController();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.undo_rounded, size: 36, color: AppColors.danger),
-        title: const Text('退回'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(item.title,
-                style: const TextStyle(
-                    fontSize: 15, color: AppColors.textSecondary)),
-            const SizedBox(height: Gap.md),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              maxLines: 3,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: '退回原因（必填）',
-                hintText: '申請人會看到，並可修改後重送',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () {
-              final t = ctrl.text.trim();
-              if (t.isEmpty) return; // 空的不讓送，不用再跳一個錯誤框
-              Navigator.pop(ctx, t);
-            },
-            child: const Text('送出退回'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return r;
-  }
 
   void _toast(String text, Color color, IconData icon) {
     if (!mounted) return;
