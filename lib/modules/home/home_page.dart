@@ -59,6 +59,7 @@ class HomePage extends ConsumerWidget {
         child: Column(
           children: [
             PageHeader(
+              avatarOf: me?['name'] as String?,
               title: '$greet${me?['name'] == null ? '' : '，${me!['name']}'}',
               subtitle: [
                 me?['store'],
@@ -100,6 +101,7 @@ class _ClockCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(_todayProvider).value;
+    final sched = ref.watch(_scheduleProvider).value ?? const [];
     final inAt = _hhmm(d?['clock_in'] as String?);
     final outAt = _hhmm(d?['clock_out'] as String?);
 
@@ -116,15 +118,11 @@ class _ClockCard extends ConsumerWidget {
       trailing: StatusChip(label, color: color),
       child: Column(
         children: [
-          Row(children: [
-            Expanded(
-                child: _Stamp(
-                    label: '上班', time: inAt, color: AppColors.green)),
-            Container(width: 1, height: 38, color: AppColors.border),
-            Expanded(
-                child: _Stamp(
-                    label: '下班', time: outAt, color: AppColors.orange)),
-          ]),
+          StampPanel(
+            inAt: inAt,
+            outAt: outAt,
+            shift: _ScheduleCard._shiftOrNull(sched, Api.workDay()),
+          ),
           if (action != null) ...[
             const SizedBox(height: 14),
             ActionButton(
@@ -149,33 +147,6 @@ class _ClockCard extends ConsumerWidget {
     if (t == null) return raw;
     return '${t.hour.toString().padLeft(2, '0')}:'
         '${t.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _Stamp extends StatelessWidget {
-  const _Stamp({required this.label, required this.time, required this.color});
-
-  final String label;
-  final String? time;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final has = time != null;
-    return Column(children: [
-      Text(label,
-          style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textMuted)),
-      const SizedBox(height: 3),
-      Text(time ?? '—',
-          style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-              color: has ? AppColors.text : AppColors.textMuted)),
-    ]);
   }
 }
 
@@ -287,6 +258,12 @@ class _ScheduleCard extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  /// 沒排班回 null，讓呼叫端決定要不要顯示那一行
+  static String? _shiftOrNull(List<Map<String, dynamic>> rows, String date) {
+    final v = _shift(rows, date);
+    return v == '休' ? null : v;
   }
 
   static String _shift(List<Map<String, dynamic>> rows, String date) {

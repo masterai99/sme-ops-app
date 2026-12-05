@@ -45,11 +45,13 @@ class WidgetCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x0F0F172A), blurRadius: 3, offset: Offset(0, 1)),
+              color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
+          BoxShadow(
+              color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6)),
         ],
       ),
       child: Column(
@@ -58,20 +60,31 @@ class WidgetCard extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 18, color: accent),
-                const SizedBox(width: 7),
+                // 圖示包一層淡底方塊 —— 單純的線性圖示排成一列會很素，
+                // 加了底色才看得出這是一組有層次的區塊而不是純文字清單。
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.dimOf(accent),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(icon, size: 17, color: accent),
+                ),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 child: Text(title,
                     style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: .2,
                         color: AppColors.text)),
               ),
               if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           child,
         ],
       ),
@@ -322,15 +335,27 @@ class ActionButton extends StatelessWidget {
     final enabled = onPressed != null && !busy;
     return Opacity(
       opacity: enabled ? 1 : .5,
-      child: Material(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                      color: color.withValues(alpha: .28),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4)),
+                ]
+              : null,
+        ),
+        child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(11),
         child: InkWell(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(11),
           onTap: enabled ? onPressed : null,
           child: SizedBox(
             width: double.infinity,
-            height: small ? 38 : 46,
+            height: small ? 40 : 48,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -345,12 +370,14 @@ class ActionButton extends StatelessWidget {
                 if (busy || icon != null) const SizedBox(width: 7),
                 Text(label,
                     style: TextStyle(
-                        fontSize: small ? 13.5 : 15,
+                        fontSize: small ? 14 : 15.5,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: .3,
                         color: Colors.white)),
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -612,29 +639,63 @@ class _DashedPainter extends CustomPainter {
 // 頁面骨架
 // ─────────────────────────────────────────────────────────────
 
-/// 頁首。白底、標題 + 可選的右側動作。
+/// 頁首。白底、標題 + 可選的頭像與右側動作。
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.trailing,
+    this.avatarOf,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
 
+  /// 有值就在左邊放一個取首字的頭像圓。純文字頁首太冷，
+  /// 這是整頁唯一帶人味的地方。
+  final String? avatarOf;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 16),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(children: [
+        if (avatarOf != null && avatarOf!.isNotEmpty) ...[
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.cyan, Color(0xFF0E7490)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                    color: AppColors.cyan.withValues(alpha: .28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3)),
+              ],
+            ),
+            child: Text(
+              avatarOf!.characters.first,
+              style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,6 +704,7 @@ class PageHeader extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: .2,
                       color: AppColors.text)),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
@@ -656,6 +718,91 @@ class PageHeader extends StatelessWidget {
         if (trailing != null) trailing!,
       ]),
     );
+  }
+}
+
+/// 打卡時間面板。兩個時間放在淡底上，比直接浮在白卡上有分量。
+class StampPanel extends StatelessWidget {
+  const StampPanel({
+    super.key,
+    required this.inAt,
+    required this.outAt,
+    this.shift,
+  });
+
+  final String? inAt;
+  final String? outAt;
+
+  /// 今天的班（「13:00 – 22:00」），讓人一眼比對有沒有遲到早退
+  final String? shift;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(children: [
+        Row(children: [
+          Expanded(
+              child: _Stamp(
+                  label: '上班', time: inAt, color: AppColors.green)),
+          Container(width: 1, height: 40, color: AppColors.border),
+          Expanded(
+              child: _Stamp(
+                  label: '下班', time: outAt, color: AppColors.orange)),
+        ]),
+        if (shift != null) ...[
+          const SizedBox(height: 12),
+          Text('今日班表　$shift',
+              style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted)),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Stamp extends StatelessWidget {
+  const _Stamp({required this.label, required this.time, required this.color});
+
+  final String label;
+  final String? time;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = time != null;
+    return Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: has ? color : AppColors.textMuted.withValues(alpha: .5),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(label,
+            style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textMuted)),
+      ]),
+      const SizedBox(height: 4),
+      Text(time ?? '—',
+          style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+              letterSpacing: .5,
+              color: has ? AppColors.text : AppColors.textMuted)),
+    ]);
   }
 }
 
