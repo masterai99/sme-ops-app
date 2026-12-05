@@ -46,14 +46,21 @@ class _Section {
 const _catalog = <_Section>[
   _Section('我的', [
     _Entry('薪資袋', Icons.payments_rounded, route: '/salary', done: true),
-    _Entry('出勤紀錄', Icons.fact_check_rounded),
-    _Entry('假期額度', Icons.beach_access_rounded),
-    _Entry('補休餘額', Icons.hourglass_bottom_rounded),
-    _Entry('我的申請進度', Icons.timeline_rounded),
+    _Entry('出勤紀錄', Icons.fact_check_rounded,
+        route: '/attendance', done: true),
+    _Entry('假期額度', Icons.beach_access_rounded,
+        route: '/balances', done: true),
+    // 補休跟特休在同一頁 —— 兩個都是「我還有多少假」，分兩頁等於要人
+    // 自己記得哪個在哪裡
+    _Entry('補休餘額', Icons.hourglass_bottom_rounded,
+        route: '/balances', done: true),
+    _Entry('我的申請進度', Icons.timeline_rounded,
+        route: '/submissions', done: true),
     _Entry('我的福利', Icons.card_giftcard_rounded),
   ]),
   _Section('排班', [
-    _Entry('我的班表', Icons.calendar_month_rounded),
+    _Entry('我的班表', Icons.calendar_month_rounded,
+        route: '/schedule', done: true),
     _Entry('待認領代班', Icons.swap_horiz_rounded),
     _Entry('打卡異常', Icons.error_outline_rounded),
   ]),

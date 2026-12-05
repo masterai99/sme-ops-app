@@ -96,6 +96,22 @@ class Api {
     return r is Map ? Map<String, dynamic>.from(r) : null;
   }
 
+  /// 某月的打卡紀錄。`RETURNS SETOF attendance_records` → 陣列。
+  Future<List<Map<String, dynamic>>> myAttendanceMonth(String yearMonth) async {
+    return _rows(await _rpc('liff_get_my_attendance_month', {
+      'p_year_month': yearMonth,
+    }));
+  }
+
+  /// 補休餘額。回 `{ok, total_remaining, total_reserved, ledgers}`。
+  ///
+  /// 補休是一筆一筆有到期日的（`ledgers`），不是單一數字 ——
+  /// 只顯示總額，員工就不會知道哪一筆快過期。
+  Future<Map<String, dynamic>?> compTimeBalance() async {
+    final r = await _rpc('liff_get_my_comp_time_balance');
+    return r is Map ? Map<String, dynamic>.from(r) : null;
+  }
+
   // ── 簽核 ───────────────────────────────────────────────────────────
   /// 待簽核。這支是 `json_build_object`，回物件（內含各類單據的桶）。
   Future<Map<String, dynamic>?> pendingApprovals() async {

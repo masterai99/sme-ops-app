@@ -11,6 +11,9 @@ import '../modules/approvals/approval_detail_page.dart';
 import '../modules/approvals/approvals_page.dart';
 import '../modules/clock/clock_page.dart';
 import '../modules/home/home_page.dart';
+import '../modules/me/attendance_page.dart';
+import '../modules/me/balances_page.dart';
+import '../modules/me/submissions_page.dart';
 import '../modules/more/more_page.dart';
 import '../modules/salary/salary_page.dart';
 import '../modules/requests/form_page.dart';
@@ -82,6 +85,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/inbox', builder: (_, __) => const ApprovalsPage()),
           GoRoute(path: '/more', builder: (_, __) => const MorePage()),
           GoRoute(path: '/salary', builder: (_, __) => const SalaryPage()),
+          // 「我的」底下那幾頁。放在 shell 內 —— 它們是逛的，不是填的，
+          // 看完要能直接切去別的分頁，不該逼人先按返回。
+          GoRoute(
+              path: '/balances', builder: (_, __) => const BalancesPage()),
+          GoRoute(
+              path: '/attendance', builder: (_, __) => const AttendancePage()),
+          GoRoute(
+              path: '/submissions',
+              builder: (_, __) => const SubmissionsPage()),
         ],
       ),
     ],

@@ -137,25 +137,94 @@ class _DemoApi implements Api {
       };
 
   @override
+  Future<List<Map<String, dynamic>>> myAttendanceMonth(
+      String yearMonth) async {
+    final p = yearMonth.split('-');
+    final y = int.tryParse(p.first) ?? DateTime.now().year;
+    final m = int.tryParse(p.last) ?? DateTime.now().month;
+    final last = DateTime.now().year == y && DateTime.now().month == m
+        ? DateTime.now().day
+        : DateTime(y, m + 1, 0).day;
+    final out = <Map<String, dynamic>>[];
+    for (var d = 1; d <= last; d++) {
+      final w = DateTime(y, m, d).weekday;
+      if (w == 3 || w == 7) continue;
+      final late = d % 7 == 0;
+      final evening = d % 3 == 0;
+      out.add({
+        'id': 9000 + d,
+        'date': '$y-${m.toString().padLeft(2, '0')}-'
+            '${d.toString().padLeft(2, '0')}',
+        'clock_in': evening
+            ? '13:02:00'
+            : (late ? '09:14:00' : '08:51:00'),
+        'clock_out': d == last ? null : (evening ? '22:05:00' : '18:07:00'),
+        // 沒打下班卡就沒有工時 —— 假資料若還給 8 小時，
+        // 畫面上「未打卡」旁邊配一個 8h，看起來像 bug 其實是假資料在說謊
+        'total_hours': d == last ? 0 : 8,
+        'is_late': late,
+        'status': '正常',
+        'clock_in_mode': d % 11 == 0 ? 'outing' : 'normal',
+      });
+    }
+    return out;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> compTimeBalance() async => {
+        'ok': true,
+        'total_remaining': 14,
+        'total_reserved': 4,
+        'ledgers': [
+          {
+            'ledger_id': 1,
+            'ot_date': _d(40),
+            'hours': 6,
+            'hours_used': 0,
+            'hours_remaining': 6,
+            'expires_at': _d(-18),
+            'days_to_expire': 18,
+          },
+          {
+            'ledger_id': 2,
+            'ot_date': _d(12),
+            'hours': 8,
+            'hours_used': 0,
+            'hours_remaining': 8,
+            'expires_at': _d(-160),
+            'days_to_expire': 160,
+          },
+        ],
+      };
+
+  @override
   Future<Map<String, dynamic>?> pendingApprovals() async => const {};
 
   @override
   Future<List<Map<String, dynamic>>> requestChain(String type, int id) async =>
       [
+        // status 是英文代碼（completed / current / rejected / pending），
+        // 欄位也只有 step_order/label/name/status/reject_reason。
+        // 這裡原本寫中文又多塞了一個 duration_text，結果每一關都被當成
+        // pending 顯示「等待中」—— 畫面是對的，是假資料在說謊。
         {
           'step_order': 1,
           'label': '門市主管',
           'name': '陳怡君',
-          'status': '已核准',
-          'duration_text': '3 小時',
+          'status': 'completed',
         },
         {
           'step_order': 2,
           'label': '區經理',
           'name': '林世昌',
-          'status': '簽核中',
+          'status': 'current',
         },
-        {'step_order': 3, 'label': 'HR', 'name': '人資部', 'status': '等待簽核'},
+        {
+          'step_order': 3,
+          'label': 'HR',
+          'name': '人資部',
+          'status': 'pending',
+        },
       ];
 
   @override
