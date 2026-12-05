@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// 設計系統。
 ///
@@ -13,57 +14,84 @@ import 'package:flutter/material.dart';
 /// 其餘一律跟著樣稿：半透明彩色淡底（而非實色）、15px 圓角、柔和雙層陰影、
 /// 區塊標題用極重字重、主按鈕走漸層。這幾項就是「有設計過」與「沒有」的差別。
 abstract final class AppColors {
-  // ── 底層（mockup --bg / --bg2 / --bg3 / --line）──
-  static const page = Color(0xFFEAEEF6);
-  static const bg = Color(0xFFEAEEF6);
+  // 取自 2026-08-21 的「員工待辦_新版」樣稿 —— 最新一版的設計語言，
+  // 比七月那份首頁草稿乾淨：只有四個強調色，淡底是實色淺彩而非半透明，
+  // 也沒有等寬字／點線／大寫字距那套終端機風。
+  //
+  // 與網頁版 ERP 的淺色主題同一個色相家族，兩邊看起來是同一個系統。
+
+  // ── 底層 ──
+  static const bg = Color(0xFFF1F4F8);
+  static const page = Color(0xFFF1F4F8);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF1F5FB);
+  static const surfaceAlt = Color(0xFFF7F9FC); // 說明框
+  static const track = Color(0xFFEEF2F7);      // 進度條底、灰色 chip
 
-  static const border = Color(0x170F172A);      // --line  rgba(15,23,42,.09)
-  static const borderStrong = Color(0x290F172A); // --line-2 rgba(15,23,42,.16)
+  static const border = Color(0xFFE6EAF0);
+  static const borderStrong = Color(0xFFCBD3E0);
 
-  // ── 文字（--t1 / --t2 / --t3）──
+  // ── 文字 ──
   static const text = Color(0xFF0F172A);
   static const textSecondary = Color(0xFF475569);
   static const textMuted = Color(0xFF94A3B8);
+  static const textTertiary = Color(0xFF475569);
 
-  // ── 卡片主色：每類卡片一色 ──
-  static const cyan = Color(0xFF0891B2);
-  static const purple = Color(0xFF7C3AED);
-  static const blue = Color(0xFF2563EB);
-  static const orange = Color(0xFFEA580C);
-  static const green = Color(0xFF059669);
+  // ── 強調色（四個就夠；顏色越多越像雜訊）──
+  static const cyan = Color(0xFF06B6D4);
   static const red = Color(0xFFDC2626);
-  static const yellow = Color(0xFFD97706);
+  static const orange = Color(0xFFD97706);
+  static const green = Color(0xFF16A34A);
+
+  /// 僅用於區分單據類別，不表達狀態
+  static const blue = Color(0xFF2563EB);
+  static const purple = Color(0xFF7C3AED);
   static const pink = Color(0xFFDB2777);
+  static const yellow = orange;
 
-  /// 威士威品牌酒紅。mockup 的 --wine，保留給品牌相關之處。
-  static const wine = Color(0xFFA8434A);
-
-  // ── 語意別名：畫面用語意，不直接用顏色名 ──
+  // ── 語意別名 ──
   static const brand = cyan;
   static const primary = cyan;
   static const success = green;
-  static const warning = yellow;
+  static const warning = orange;
   static const danger = red;
   static const info = blue;
   static const violet = purple;
-  static const amber = yellow;
+  static const amber = orange;
 
-  // ── 淡底：半透明疊色，不是實色 ──
-  // mockup 用 color-mix(... 6~14%)，實色淡底疊在有色背景上會突兀。
+  // ── 淡底：實色淺彩，不是半透明 ──
+  // 半透明疊在不同背景上會變色；實色在任何位置都一致，而且更乾淨。
+  static const cyanDim = Color(0xFFE0F7FB);
+  static const redDim = Color(0xFFFDECEC);
+  static const orangeDim = Color(0xFFFDF2E3);
+  static const greenDim = Color(0xFFE8F6EC);
+  static const blueDim = Color(0xFFE8EEFD);
+  static const purpleDim = Color(0xFFF0EAFD);
+  static const pinkDim = Color(0xFFFCE8F1);
+
+  static const brandSoft = cyanDim;
+  static const primarySoft = cyanDim;
+  static const successSoft = greenDim;
+  static const warningSoft = orangeDim;
+  static const dangerSoft = redDim;
+  static const infoSoft = blueDim;
+  static const purpleSoft = purpleDim;
+  static const orangeSoft = orangeDim;
+  static const pinkSoft = pinkDim;
+
+  /// 取某個強調色對應的淡底
+  static Color dimOf(Color c) {
+    if (c == cyan) return cyanDim;
+    if (c == red) return redDim;
+    if (c == orange) return orangeDim;
+    if (c == green) return greenDim;
+    if (c == blue) return blueDim;
+    if (c == purple) return purpleDim;
+    if (c == pink) return pinkDim;
+    return track;
+  }
+
   static Color tint(Color c, [double opacity = .12]) =>
       c.withValues(alpha: opacity);
-
-  static const brandSoft = Color(0x1F0891B2);
-  static const primarySoft = Color(0x1F0891B2);
-  static const successSoft = Color(0x1F059669);
-  static const warningSoft = Color(0x21D97706);
-  static const dangerSoft = Color(0x14DC2626);
-  static const infoSoft = Color(0x1C2563EB);
-  static const purpleSoft = Color(0x1F7C3AED);
-  static const orangeSoft = Color(0x1CEA580C);
-  static const pinkSoft = Color(0x1CDB2777);
 }
 
 /// 陰影。樣稿的 --sm 與 --shadow。
@@ -86,6 +114,24 @@ abstract final class R {
   static const md = 11.0;
   static const lg = 15.0;
   static const pill = 999.0;
+}
+
+/// 字級尺規。
+///
+/// 先前各頁各自抓數字（26/21/17/16/15/14/13.5/12.5/11.5 都有），
+/// 結果整體看起來很雜。全部收斂成這七級，不在這裡的級距就是不該用。
+///
+/// 中文的視覺重量比西文重，同樣級距下更顯壅擠，所以行高一律放寬：
+/// 內文 1.6、標題 1.25。
+abstract final class T {
+  static const display = 32.0; // 時鐘、單一重點數字
+  static const h1 = 22.0;      // 頁面標題、問候語
+  static const h2 = 28.0;      // 卡片上的大數字
+  static const title = 16.0;   // 卡片／區塊標題
+  static const body = 15.0;    // 內文
+  static const small = 13.5;   // 數據列、次要說明
+  static const caption = 12.0; // 註解
+  static const label = 11.5;   // 等寬大寫小標籤
 }
 
 /// 間距級距，避免各頁各自抓數字。
@@ -128,27 +174,37 @@ ThemeData buildAppTheme() {
   );
 
   // 樣稿的區塊標題用 font-weight:820 —— Flutter 最接近的是 w800。
-  const base = TextTheme(
+  // 中文字型直接指定 Noto Sans TC。不指定的話 Flutter 會用 Roboto，
+  // 中文掉到系統 fallback —— 各機型長相不一，模擬器上尤其難看，
+  // 而中文字型的品質基本上就決定了整個畫面的質感。
+  final base = GoogleFonts.notoSansTcTextTheme(const TextTheme(
     headlineMedium: TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.5,
+        fontSize: T.h1,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
         color: AppColors.text),
     titleLarge: TextStyle(
-        fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text),
+        fontSize: T.h1 - 2,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        color: AppColors.text),
     titleMedium: TextStyle(
-        fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text),
-    bodyLarge: TextStyle(fontSize: 17, height: 1.5, color: AppColors.text),
-    bodyMedium:
-        TextStyle(fontSize: 15, height: 1.5, color: AppColors.textSecondary),
-    labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-  );
+        fontSize: T.title,
+        fontWeight: FontWeight.w700,
+        height: 1.3,
+        color: AppColors.text),
+    bodyLarge: TextStyle(fontSize: T.body, height: 1.6, color: AppColors.text),
+    bodyMedium: TextStyle(
+        fontSize: T.small, height: 1.6, color: AppColors.textSecondary),
+    labelLarge: TextStyle(fontSize: T.body, fontWeight: FontWeight.w700),
+  ));
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.bg,
     textTheme: base,
+    fontFamily: GoogleFonts.notoSansTc().fontFamily,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.bg,
       foregroundColor: AppColors.text,

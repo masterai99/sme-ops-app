@@ -1,112 +1,353 @@
-import 'dart:ui' show PointMode;
-
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 
-/// 首頁卡牆的元件庫。
+/// 元件庫。
 ///
-/// 忠實照 `Downloads/威士威App首頁mockup.html`，不自創。那份樣稿的招牌有三個：
-///   1. 卡片標題是**等寬字、大寫、寬字距**，而且用該卡片的主色
-///   2. 數據列是「標籤 ⋯⋯⋯⋯ 數值」，中間點線對齊，數值用等寬等寬數字
-///   3. 每類卡片一個主色，重點數字放大成該色
-/// 這三件事就是它看起來像有人設計過、而不是 Material 預設的原因。
+/// 照 2026-08-21 的「員工待辦_新版」樣稿 —— 那一版把早期的終端機風
+/// （等寬字、點線對齊、大寫寬字距標籤）整個丟掉，改成：
+///
+///   小藥丸標來源 · 狀態 chip · 人話說明框 · 整排主色按鈕 · 依急迫度分組
+///
+/// 那份樣稿的重點不只是好看，而是**把術語翻成人話、把在等別人的事分開**。
+/// 畫面漂亮但看不懂要做什麼，對門市員工沒有用。
 
-/// 等寬字。各平台的系統等寬字名稱不同，用 fallback 串起來。
-const kMono = <String>[
-  'SF Mono',
-  'Menlo',
-  'Cascadia Code',
-  'Roboto Mono',
-  'monospace',
-];
+// ─────────────────────────────────────────────────────────────
+// 容器
+// ─────────────────────────────────────────────────────────────
 
-const _tabular = [FontFeature.tabularFigures()];
-
-/// 權限層級。對應 mockup 的 data-level。
-enum CardLevel {
-  /// 人人可見（自己的資料）
-  everyone(null),
-
-  /// 主管
-  manager('MANAGER'),
-
-  /// 老闆 / 經營層
-  owner('OWNER');
-
-  const CardLevel(this.tag);
-
-  /// 卡片右上角的標記；everyone 不顯示
-  final String? tag;
-}
-
-/// 卡牆上的一張卡。
-class InfoCard extends StatelessWidget {
-  const InfoCard({
+/// 一個區塊。白卡、16 圓角、極淡陰影。
+class WidgetCard extends StatelessWidget {
+  const WidgetCard({
     super.key,
-    required this.label,
-    required this.accent,
+    required this.title,
     required this.child,
     this.icon,
-    this.level = CardLevel.everyone,
-    this.onTap,
+    this.trailing,
+    this.accent = AppColors.cyan,
+    this.padding = const EdgeInsets.all(16),
   });
 
-  /// 標題文字。會以大寫、寬字距、等寬字呈現。
-  final String label;
-
-  /// 這張卡的主色。每類一色。
-  final Color accent;
-
+  final String title;
   final IconData? icon;
-  final CardLevel level;
+
+  /// 右上角的補充（「今天 2 / 5 完成」「全部 ›」）
+  final Widget? trailing;
+
+  final Color accent;
   final Widget child;
-  final VoidCallback? onTap;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 11),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: padding,
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x0D0F172A), blurRadius: 12, offset: Offset(0, 2)),
+              color: Color(0x0F0F172A), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: accent),
+                const SizedBox(width: 7),
+              ],
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text)),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// 右上角的小字（「今天 2 / 5 完成」）。
+class CardMeta extends StatelessWidget {
+  const CardMeta(this.text, {super.key, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Text(text,
+        style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: onTap == null ? AppColors.textSecondary : AppColors.cyan));
+    if (onTap == null) return t;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          t,
+          const Icon(Icons.chevron_right_rounded,
+              size: 17, color: AppColors.cyan),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 進度條。6px、圓角、主色填。
+class ProgressBar extends StatelessWidget {
+  const ProgressBar({
+    super.key,
+    required this.value,
+    this.color = AppColors.cyan,
+  });
+
+  /// 0.0 ~ 1.0
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 6,
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: AppColors.track,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: value.clamp(0, 1),
+        child: Container(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 待辦
+// ─────────────────────────────────────────────────────────────
+
+/// 急迫度。決定分組標題、顏色與排序。
+///
+/// 樣稿的核心洞見：**先告訴人「先做哪個」**，而不是把所有事平鋪開來
+/// 讓他自己判斷。
+enum Urgency {
+  overdue(AppColors.red, '逾期 — 先做這個'),
+  today(AppColors.orange, '今天要做'),
+  later(AppColors.textMuted, '這週之後'),
+  waiting(AppColors.textMuted, '在等別人');
+
+  const Urgency(this.color, this.label);
+
+  final Color color;
+  final String label;
+}
+
+/// 分組標題。
+class GroupHeader extends StatelessWidget {
+  const GroupHeader(this.urgency, {super.key, this.count});
+
+  final Urgency urgency;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+      child: Row(children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: urgency.color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(urgency.label,
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: urgency.color)),
+        if (count != null) ...[
+          const SizedBox(width: 6),
+          Text('$count',
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: urgency.color.withValues(alpha: .7))),
+        ],
+      ]),
+    );
+  }
+}
+
+/// 來源藥丸。標出這件事來自哪張單、哪個流程。
+class SourcePill extends StatelessWidget {
+  const SourcePill(this.text, {super.key, this.color = AppColors.cyan});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: AppColors.dimOf(color),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+    );
+  }
+}
+
+/// 狀態 chip。圓角藥丸、淡底、同色文字。
+class StatusChip extends StatelessWidget {
+  const StatusChip(this.text,
+      {super.key, this.color = AppColors.textSecondary, this.icon});
+
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = color == AppColors.textSecondary
+        ? AppColors.track
+        : AppColors.dimOf(color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+        ],
+        Text(text,
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w800, color: color)),
+      ]),
+    );
+  }
+}
+
+/// 人話說明框。
+///
+/// 樣稿裡最有價值的一塊：「確認食材」沒人看得懂，
+/// 「對照試菜菜單清單，確認食材是否到齊」才知道要幹嘛。
+class HowBox extends StatelessWidget {
+  const HowBox(this.text, {super.key, this.emphasis});
+
+  final String text;
+
+  /// 需要加粗的那一段（通常是真正的動作）
+  final String? emphasis;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: RichText(
+        text: TextSpan(
+          style: const TextStyle(
+              fontSize: 13, height: 1.5, color: AppColors.textSecondary),
+          children: [
+            const TextSpan(text: '👉  '),
+            if (emphasis != null)
+              TextSpan(
+                  text: emphasis,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, color: AppColors.text)),
+            TextSpan(text: text),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 整排主要按鈕。
+class ActionButton extends StatelessWidget {
+  const ActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.color = AppColors.cyan,
+    this.small = false,
+    this.busy = false,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Color color;
+  final bool small;
+  final bool busy;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !busy;
+    return Opacity(
+      opacity: enabled ? 1 : .5,
       child: Material(
-        color: Colors.transparent,
+        color: color,
+        borderRadius: BorderRadius.circular(9),
         child: InkWell(
-          onTap: onTap,
-          child: IntrinsicHeight(
+          borderRadius: BorderRadius.circular(9),
+          onTap: enabled ? onPressed : null,
+          child: SizedBox(
+            width: double.infinity,
+            height: small ? 38 : 46,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // 左緣 4px 主色直條（樣稿的 .card::before）。
-                // 整面卡牆靠它一眼分辨類別，是這個設計最有辨識度的一筆。
-                Container(width: 4, color: accent),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 15, 15, 15),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _CardLabel(
-                          label: label,
-                          accent: accent,
-                          icon: icon,
-                          level: level,
-                          hasArrow: onTap != null,
-                        ),
-                        const SizedBox(height: 11),
-                        child,
-                      ],
-                    ),
-                  ),
-                ),
+                if (busy)
+                  const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                else if (icon != null)
+                  Icon(icon, size: 18, color: Colors.white),
+                if (busy || icon != null) const SizedBox(width: 7),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: small ? 13.5 : 15,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white)),
               ],
             ),
           ),
@@ -116,152 +357,250 @@ class InfoCard extends StatelessWidget {
   }
 }
 
-class _CardLabel extends StatelessWidget {
-  const _CardLabel({
+/// 次要按鈕（白底外框）。
+class GhostButton extends StatelessWidget {
+  const GhostButton({
+    super.key,
     required this.label,
-    required this.accent,
-    required this.level,
-    required this.hasArrow,
+    required this.onPressed,
+    this.color = AppColors.textSecondary,
+    this.small = false,
     this.icon,
   });
 
   final String label;
-  final Color accent;
+  final VoidCallback? onPressed;
+  final Color color;
+  final bool small;
   final IconData? icon;
-  final CardLevel level;
-  final bool hasArrow;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 15, color: accent),
-          const SizedBox(width: 7),
-        ],
-        Flexible(
-          child: Text(
-            label.toUpperCase(),
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              // 樣稿是 9.5px；中文在那個級距讀不了，放到 11.5px
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.6, // .16em
-              color: accent,
-              fontFamilyFallback: kMono,
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: onPressed,
+        child: Container(
+          width: double.infinity,
+          height: small ? 38 : 46,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: AppColors.borderStrong),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 7),
+              ],
+              Text(label,
+                  style: TextStyle(
+                      fontSize: small ? 13.5 : 15,
+                      fontWeight: FontWeight.w800,
+                      color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 一件待辦。
+///
+/// 結構照樣稿：來源藥丸 ＋ 第幾步 → 標題 → 狀態 chip → 人話說明 → 動作按鈕。
+/// 逾期的用紅框加淡紅漸層，不只靠一個紅字。
+class TaskCard extends StatelessWidget {
+  const TaskCard({
+    super.key,
+    required this.title,
+    this.source,
+    this.sourceColor = AppColors.cyan,
+    this.step,
+    this.chips = const [],
+    this.how,
+    this.howEmphasis,
+    this.primary,
+    this.secondary,
+    this.hot = false,
+    this.big = false,
+    this.onTap,
+  });
+
+  final String title;
+  final String? source;
+  final Color sourceColor;
+
+  /// 「第 4 步／共 9 步」
+  final String? step;
+
+  final List<Widget> chips;
+  final String? how;
+  final String? howEmphasis;
+
+  final Widget? primary;
+  final Widget? secondary;
+
+  /// 逾期／急件
+  final bool hot;
+
+  /// 第一件事用大標題，讓人一眼知道先做哪個
+  final bool big;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        gradient: hot
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFFFFFFF), Color(0xFFFFFAFA)])
+            : null,
+        borderRadius: BorderRadius.circular(12),
+        border:
+            Border.all(color: hot ? const Color(0xFFF5C6C6) : AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (source != null || step != null) ...[
+                  Row(children: [
+                    if (source != null) SourcePill(source!, color: sourceColor),
+                    if (step != null) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(step!,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMuted)),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 6),
+                ],
+                Text(title,
+                    style: TextStyle(
+                        fontSize: big ? 19 : 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        color: AppColors.text)),
+                if (chips.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 6, children: chips),
+                ],
+                if (how != null) ...[
+                  const SizedBox(height: 9),
+                  HowBox(how!, emphasis: howEmphasis),
+                ],
+                if (primary != null || secondary != null) ...[
+                  const SizedBox(height: 10),
+                  if (secondary == null)
+                    primary!
+                  else
+                    Row(children: [
+                      Expanded(child: secondary!),
+                      const SizedBox(width: 8),
+                      Expanded(child: primary!),
+                    ]),
+                ],
+              ],
             ),
           ),
         ),
-        const Spacer(),
-        if (level.tag != null) _LevelTag(text: level.tag!, accent: accent),
-        if (hasArrow) ...[
-          const SizedBox(width: 6),
-          Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textMuted),
-        ],
+      ),
+    );
+  }
+}
+
+/// 「在等別人」的項目。灰、小、不佔版面 —— 它不是你的待辦。
+class WaitingRow extends StatelessWidget {
+  const WaitingRow({super.key, required this.title, required this.status});
+
+  final String title;
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+      child: Row(children: [
+        Expanded(
+          child: Text(title,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+        ),
+        const SizedBox(width: 8),
+        Text(status,
+            style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted)),
+      ]),
+    );
+  }
+}
+
+/// 「在等別人」區塊：虛線分隔 + 標題 + 項目。
+class WaitingSection extends StatelessWidget {
+  const WaitingSection({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        const _Dashed(),
+        const SizedBox(height: 10),
+        const Text('在等別人，不用你動作',
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textMuted)),
+        const SizedBox(height: 4),
+        ...children,
       ],
     );
   }
 }
 
-class _LevelTag extends StatelessWidget {
-  const _LevelTag({required this.text, required this.accent});
-
-  final String text;
-  final Color accent;
+class _Dashed extends StatelessWidget {
+  const _Dashed();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.tint(accent, .14),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(text,
-          style: TextStyle(
-            fontSize: 10,
-            letterSpacing: 1,
-            fontWeight: FontWeight.w700,
-            color: accent,
-            fontFamilyFallback: kMono,
-          )),
-    );
-  }
+  Widget build(BuildContext context) => CustomPaint(
+      size: const Size(double.infinity, 1), painter: _DashedPainter());
 }
 
-/// 「標籤 ⋯⋯⋯⋯ 數值」一列。樣稿的 .row + .lead-dots。
-class TeleRow extends StatelessWidget {
-  const TeleRow(this.label, this.value, {super.key, this.dot, this.valueColor});
-
-  final String label;
-  final String value;
-
-  /// 數值前的狀態圓點顏色；null 不顯示
-  final Color? dot;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.5),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 92,
-            child: Text(label,
-                style: const TextStyle(
-                    fontSize: 14, color: AppColors.textSecondary)),
-          ),
-          const Expanded(child: _LeaderDots()),
-          if (dot != null) ...[
-            StatusDot(color: dot!),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? AppColors.text,
-                  fontFeatures: _tabular,
-                  fontFamilyFallback: kMono,
-                )),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 點線。對齊標籤與數值，是樣稿最有辨識度的細節之一。
-class _LeaderDots extends StatelessWidget {
-  const _LeaderDots();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: CustomPaint(
-        size: const Size(double.infinity, 1),
-        painter: _DotsPainter(),
-      ),
-    );
-  }
-}
-
-class _DotsPainter extends CustomPainter {
+class _DashedPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = AppColors.borderStrong
-      ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    const step = 4.0;
-    for (var x = 0.0; x < size.width; x += step) {
-      canvas.drawPoints(PointMode.points, [Offset(x, size.height)], p);
+      ..color = AppColors.border
+      ..strokeWidth = 1;
+    const dash = 4.0, gap = 4.0;
+    for (var x = 0.0; x < size.width; x += dash + gap) {
+      canvas.drawLine(Offset(x, 0), Offset(x + dash, 0), p);
     }
   }
 
@@ -269,426 +608,149 @@ class _DotsPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// 狀態圓點。永遠跟文字並用，不單靠顏色表達狀態。
-class StatusDot extends StatelessWidget {
-  const StatusDot({super.key, required this.color, this.size = 7});
+// ─────────────────────────────────────────────────────────────
+// 頁面骨架
+// ─────────────────────────────────────────────────────────────
 
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
-}
-
-/// 大數字 + 單位。樣稿的 .bignum，數字用卡片主色。
-class BigNum extends StatelessWidget {
-  const BigNum({
-    super.key,
-    required this.value,
-    required this.unit,
-    required this.accent,
-  });
-
-  final String value;
-  final String unit;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text(value,
-            style: TextStyle(
-              fontSize: 34,
-              fontWeight: FontWeight.w700,
-              color: accent,
-              height: 1.05,
-              fontFeatures: _tabular,
-              fontFamilyFallback: kMono,
-            )),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(unit,
-              style: const TextStyle(
-                  fontSize: 13.5, color: AppColors.textSecondary)),
-        ),
-      ],
-    );
-  }
-}
-
-/// 卡片底部的補充說明。樣稿的 .subline。
-class SubLine extends StatelessWidget {
-  const SubLine(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 9),
-        child: Text(text,
-            style: const TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textMuted,
-                fontFamilyFallback: kMono)),
-      );
-}
-
-/// 異常列。樣稿的 .alert —— 淡色底 + 左側色條。
-class AlertRow extends StatelessWidget {
-  const AlertRow({
+/// 頁首。白底、標題 + 可選的右側動作。
+class PageHeader extends StatelessWidget {
+  const PageHeader({
     super.key,
     required this.title,
-    required this.detail,
-    this.accent = AppColors.red,
-    this.onTap,
+    this.subtitle,
+    this.trailing,
   });
 
   final String title;
-  final String detail;
-  final Color accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Material(
-        color: AppColors.tint(accent, .06),
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-            child: Row(children: [
-              Container(
-                width: 3,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text)),
-                    Text(detail,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: AppColors.textSecondary)),
-                  ],
-                ),
-              ),
-              if (onTap != null)
-                const Icon(Icons.chevron_right_rounded,
-                    size: 20, color: AppColors.textMuted),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
-// 品牌外框。樣稿的 .head / .greet / body 光暈 —— 這三樣撐起整個畫面的
-// 質感，少了就會變成一堆白卡片漂在灰底上。
-// ─────────────────────────────────────────────────────────────
-
-/// 頁面背景：青色徑向光暈疊在底色上。
-/// 樣稿的 `radial-gradient(130% 55% at 50% -8%, rgba(8,145,178,.10), transparent 60%)`。
-class GlowBackground extends StatelessWidget {
-  const GlowBackground({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        gradient: RadialGradient(
-          center: Alignment(0, -1.16), // at 50% -8%
-          radius: 1.3,
-          colors: [Color(0x1A0891B2), Color(0x000891B2)],
-          stops: [0, .6],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// 頂部列：酒紅漸層 logo + 寬字距品牌名 + 有未讀數的鈴鐺。
-class AppHeader extends StatelessWidget {
-  const AppHeader({
-    super.key,
-    this.title = 'WINESWEE',
-    this.subtitle = 'SME OPS',
-    this.unread = 0,
-    this.onBell,
-  });
-
-  final String title;
-  final String subtitle;
-  final int unread;
-  final VoidCallback? onBell;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              gradient: const RadialGradient(
-                center: Alignment(-.4, -.5),
-                radius: 1,
-                colors: [AppColors.wine, Color(0xFF852E2C)],
-              ),
-            ),
-            child: const Icon(Icons.wine_bar_rounded,
-                size: 17, color: Colors.white),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.9, // .22em
-                      color: AppColors.text)),
-              const SizedBox(height: 1),
-              Text(subtitle,
-                  style: const TextStyle(
-                      fontSize: 8,
-                      letterSpacing: 2.4, // .3em
-                      color: AppColors.textMuted)),
-            ],
-          ),
-          const Spacer(),
-          _Bell(unread: unread, onTap: onBell),
-        ],
-      ),
-    );
-  }
-}
-
-class _Bell extends StatelessWidget {
-  const _Bell({required this.unread, this.onTap});
-
-  final int unread;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkResponse(
-      onTap: onTap,
-      radius: 24,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Stack(clipBehavior: Clip.none, children: [
-          const Icon(Icons.notifications_none_rounded,
-              size: 24, color: AppColors.textSecondary),
-          if (unread > 0)
-            Positioned(
-              top: -5,
-              right: -6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                constraints: const BoxConstraints(minWidth: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.pink,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(unread > 99 ? '99+' : '$unread',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 9.5,
-                        height: 1.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        fontFamilyFallback: kMono)),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// 問候區。樣稿裡它在白底上，與卡牆的淡底分開。
-class GreetBlock extends StatelessWidget {
-  const GreetBlock({super.key, required this.hi, required this.sub});
-
-  final String hi;
-  final String sub;
+  final String? subtitle;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(hi,
-              style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text)),
-          const SizedBox(height: 3),
-          Row(children: [
-            const Icon(Icons.place_rounded, size: 14, color: AppColors.cyan),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(sub,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textSecondary)),
-            ),
-          ]),
-        ],
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-    );
-  }
-}
-
-/// 打卡圓環 + 即時時鐘。樣稿的 .punch。
-///
-/// 青色漸層填充、2.5px 邊框、外加一圈青色光暈 —— 它是整個首頁的視覺重心，
-/// 也是唯一一個「可以直接按」的卡片內容。
-class PunchRing extends StatelessWidget {
-  const PunchRing({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.time,
-    required this.seconds,
-    required this.meta,
-    this.accent = AppColors.cyan,
-    this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-
-  /// 時:分
-  final String time;
-
-  /// :秒
-  final String seconds;
-  final List<InlineSpan> meta;
-  final Color accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: accent, width: 2.5),
-              gradient: RadialGradient(
-                center: const Alignment(0, -.1),
-                radius: .7,
-                colors: [
-                  AppColors.tint(accent, .14),
-                  accent.withValues(alpha: 0),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.tint(accent, .30),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 22, color: accent),
-                const SizedBox(height: 2),
-                Text(label,
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: accent)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
+      child: Row(children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              RichText(
-                text: TextSpan(
+              Text(title,
                   style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                    letterSpacing: .6,
-                    color: AppColors.text,
-                    fontFeatures: _tabular,
-                    fontFamilyFallback: kMono,
-                  ),
-                  children: [
-                    TextSpan(text: time),
-                    TextSpan(
-                      text: seconds,
-                      style: TextStyle(fontSize: 19, color: accent),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: AppColors.textSecondary),
-                  children: meta,
-                ),
-              ),
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 3),
+                Text(subtitle!,
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary)),
+              ],
             ],
           ),
         ),
-      ],
+        if (trailing != null) trailing!,
+      ]),
+    );
+  }
+}
+
+/// 空狀態。
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.hint,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 24),
+      child: Column(children: [
+        Icon(icon, size: 46, color: AppColors.textMuted),
+        const SizedBox(height: 12),
+        Text(title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary)),
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(hint!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+        ],
+      ]),
+    );
+  }
+}
+
+/// 一般的「標籤 — 數值」列。
+///
+/// 刻意不用點線對齊：那是早期草稿的樣子，在手機上像收據。
+/// 左標籤、右數值、中間留白就夠，行距給足反而更好讀。
+class InfoRow extends StatelessWidget {
+  const InfoRow(
+    this.label,
+    this.value, {
+    super.key,
+    this.dot,
+    this.valueColor,
+    this.strong = false,
+  });
+
+  final String label;
+  final String value;
+
+  /// 數值前的狀態圓點；null 不顯示
+  final Color? dot;
+  final Color? valueColor;
+
+  /// 重點列（合計、實發）
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: strong ? FontWeight.w800 : FontWeight.w400,
+                  color: strong ? AppColors.text : AppColors.textSecondary)),
+          const Spacer(),
+          if (dot != null) ...[
+            Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.only(top: 6, right: 6),
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+          ],
+          Flexible(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: strong ? 16 : 14,
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w700,
+                    color: valueColor ?? AppColors.text)),
+          ),
+        ],
+      ),
     );
   }
 }

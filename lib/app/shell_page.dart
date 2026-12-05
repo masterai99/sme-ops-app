@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// 底部五分頁。照 `Downloads/威士威App首頁mockup.html` 的
+/// 底部五分頁。照 既有的 App 首頁樣稿 的
 /// 「打卡／首頁／＋申請／通知／我的」。
 ///
 /// 中間的「＋申請」是凸起的主動作，不是一般分頁 —— 送單是這支 App 上

@@ -35,6 +35,10 @@ class _Section {
 
 /// 功能總覽。
 ///
+/// **只有人資**。費用報銷、門市稽核、維修單、商品調撥、收款、線上預購
+/// 雖然現在在 LIFF 裡，但那些不是人資的東西，不搬進來；
+/// CRM／POS／庫存／採購／銷售／財務報表同理，留在電腦版。
+///
 /// **不是每個角色一套畫面，而是一個畫面、權限驅動。** 一人多職
 /// （店長兼稽核、主管兼業務）在角色制下會卡死，權限制自動疊加。
 const _catalog = <_Section>[
@@ -42,43 +46,25 @@ const _catalog = <_Section>[
     _Entry('薪資袋', Icons.payments_rounded, route: '/salary', done: true),
     _Entry('出勤紀錄', Icons.fact_check_rounded),
     _Entry('假期額度', Icons.beach_access_rounded),
-    _Entry('我的簽核進度', Icons.timeline_rounded),
+    _Entry('補休餘額', Icons.hourglass_bottom_rounded),
+    _Entry('我的申請進度', Icons.timeline_rounded),
     _Entry('我的福利', Icons.card_giftcard_rounded),
+  ]),
+  _Section('排班', [
+    _Entry('我的班表', Icons.calendar_month_rounded),
     _Entry('待認領代班', Icons.swap_horiz_rounded),
-    _Entry('我的績效', Icons.trending_up_rounded),
+    _Entry('打卡異常', Icons.error_outline_rounded),
   ]),
   _Section('學習與文件', [
     _Entry('公司文件', Icons.folder_shared_rounded),
     _Entry('教育訓練', Icons.school_rounded),
   ]),
-  _Section('門市', [
-    _Entry('門市稽核', Icons.rule_rounded, code: 'store_audit.manage'),
-    _Entry('門市報修', Icons.build_rounded, code: 'repair_order.manage'),
-    _Entry('裝潢報價', Icons.architecture_rounded, code: 'renovation.manage'),
-    _Entry('收款', Icons.receipt_long_rounded, code: 'collection.manage'),
-    _Entry('線上預購', Icons.shopping_bag_rounded, code: 'preorder.manage'),
-  ]),
   _Section('主管', [
-    _Entry('團隊儀表板', Icons.dashboard_rounded, code: 'nav.dashboard'),
-    _Entry('人事管理', Icons.groups_rounded, code: 'nav.hr'),
-    _Entry('排班管理', Icons.calendar_month_rounded, code: 'nav.schedule.basic'),
-    _Entry('薪資管理', Icons.account_balance_wallet_rounded,
-        code: 'nav.salary.advanced'),
-    _Entry('員工管理', Icons.badge_rounded, code: 'nav.org.employees'),
-    _Entry('招募', Icons.person_search_rounded, code: 'nav.talent'),
-    _Entry('工作流', Icons.account_tree_rounded, code: 'nav.process'),
-    _Entry('跨部門工單', Icons.assignment_rounded, code: 'nav.project.work'),
-  ]),
-  _Section('營運', [
-    _Entry('報表分析', Icons.insights_rounded, code: 'nav.analytics'),
-    _Entry('CRM', Icons.contacts_rounded, code: 'nav.crm'),
-    _Entry('庫存', Icons.inventory_2_rounded, code: 'nav.inventory'),
-    _Entry('POS', Icons.point_of_sale_rounded, code: 'nav.pos'),
-    _Entry('採購', Icons.local_shipping_rounded, code: 'nav.purchase'),
-    _Entry('銷售', Icons.sell_rounded, code: 'nav.sales'),
-  ]),
-  _Section('系統', [
-    _Entry('系統設定', Icons.settings_rounded, code: 'nav.system'),
+    _Entry('團隊出勤', Icons.groups_rounded, code: 'nav.dashboard'),
+    _Entry('排班管理', Icons.edit_calendar_rounded, code: 'nav.schedule.basic'),
+    _Entry('人事管理', Icons.badge_rounded, code: 'nav.hr'),
+    _Entry('員工資料', Icons.person_search_rounded, code: 'nav.org.employees'),
+    _Entry('招募', Icons.how_to_reg_rounded, code: 'nav.talent'),
   ]),
 ];
 

@@ -48,3 +48,9 @@ app.*.map.json
 .secrets/
 *.keystore
 key.properties
+
+# golden test 失敗時的比對圖，不進版控
+test/failures/
+
+# golden 失敗時的比對圖，不進版控
+test/failures/
