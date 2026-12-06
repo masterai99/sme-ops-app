@@ -188,6 +188,77 @@ export class Api {
     return rows(data);
   }
 
+  // ── 待簽核（通知）────────────────────────────────────────────────────
+  // 只收人資相關的桶。費用（finance）、調撥（WMS）不在這支 App 範圍。
+  // route 決定核准走哪支 RPC；hr_chain / form_chain 要帶簽核人 employee id。
+  static readonly APPROVAL_BUCKETS: Record<string, { label: string; route: string; rpcType?: string; hrTable?: string; chainType?: string }> = {
+    leaves: { label: '請假', route: 'request', rpcType: 'leave', chainType: 'leave' },
+    overtimes: { label: '加班', route: 'request', rpcType: 'overtime', chainType: 'overtime' },
+    corrections: { label: '補打卡', route: 'request', rpcType: 'correction', chainType: 'correction' },
+    trips: { label: '出差', route: 'request', rpcType: 'trip', chainType: 'trip' },
+    off_requests: { label: '希望休', route: 'offRequest' },
+    resignation_requests: { label: '離職', route: 'hrChain', hrTable: 'resignation', chainType: 'resignation' },
+    leave_of_absence_requests: { label: '留職停薪', route: 'hrChain', hrTable: 'loa', chainType: 'loa' },
+    personnel_transfer_requests: { label: '人事異動', route: 'hrChain', hrTable: 'transfer', chainType: 'transfer' },
+    headcount_requests: { label: '人力需求', route: 'hrChain', hrTable: 'headcount', chainType: 'headcount' },
+    form_submissions: { label: '自訂表單', route: 'formChain', chainType: 'form_submission' },
+    shift_swaps_for_peer: { label: '換班（待我同意）', route: 'swapPeer' },
+    shift_swaps_for_manager: { label: '換班（待我核准）', route: 'swapManager' },
+    task_confirmations: { label: '任務確認', route: 'taskConfirm' },
+  };
+
+  /** 待我處理的簽核／確認。回傳攤平後的清單（已補 _bucket/_label/_route 等）。 */
+  async listPending(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_pending_approvals');
+    if (!data || typeof data !== 'object') return [];
+    const out: Row[] = [];
+    for (const [bucket, cfg] of Object.entries(Api.APPROVAL_BUCKETS)) {
+      for (const r of rows(data[bucket])) {
+        out.push({ ...r, _bucket: bucket, _label: cfg.label, _route: cfg.route, _rpcType: cfg.rpcType, _hrTable: cfg.hrTable, _chainType: cfg.chainType });
+      }
+    }
+    return out;
+  }
+
+  /** 核准／退回一筆。approve=false 時 reason 必填（退回原因）。
+   *  回傳 null 成功，否則錯誤訊息。需要簽核人 employee id 的路由用 approverId。 */
+  async decide(item: Row, approve: boolean, reason: string | null, approverId?: number): Promise<string | null> {
+    const action = approve ? 'approve' : 'reject';
+    const id = Number(item.id);
+    let res: { data: any; error: any };
+    switch (item._route) {
+      case 'request':
+        res = await this.rpc('liff_approve_request', { p_type: item._rpcType, p_id: id, p_action: action, p_reason: reason });
+        break;
+      case 'offRequest':
+        res = await this.rpc('liff_approve_off_request', { p_id: id, p_action: action, p_reason: reason });
+        break;
+      case 'swapPeer':
+        res = await this.rpc('liff_respond_shift_swap_peer', { p_swap_id: id, p_action: approve ? 'agree' : 'reject', p_reason: reason });
+        break;
+      case 'swapManager':
+        res = await this.rpc('liff_approve_shift_swap_manager', { p_swap_id: id, p_action: action, p_reason: reason });
+        break;
+      case 'taskConfirm':
+        // 第四參數叫 p_notes 不是 p_reason
+        res = await this.rpc('liff_respond_task_confirmation', { p_id: id, p_action: action, p_notes: reason });
+        break;
+      case 'hrChain':
+        if (approverId == null) return '尚未取得簽核人身分，請稍後再試';
+        res = await supabase.rpc('hr_chain_approve', { p_table: item._hrTable, p_id: id, p_approver_id: approverId, p_action: action, p_reason: reason });
+        break;
+      case 'formChain':
+        if (approverId == null) return '尚未取得簽核人身分，請稍後再試';
+        res = await supabase.rpc('form_submission_chain_approve', { p_id: id, p_approver_id: approverId, p_action: action, p_reason: reason });
+        break;
+      default:
+        return '不支援的單別';
+    }
+    if (res.error) return res.error.message ?? '處理失敗';
+    if (res.data && typeof res.data === 'object' && res.data.ok === false) return String(res.data.error ?? '處理失敗');
+    return null;
+  }
+
   // ── 打卡 ────────────────────────────────────────────────────────────
   /** 打卡走 clock-in Edge Function（不是 RPC）。帶 line_user_id 就免 JWT。
    *
