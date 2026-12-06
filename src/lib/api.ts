@@ -187,4 +187,20 @@ export class Api {
     const { data } = await this.rpc(fn);
     return rows(data);
   }
+
+  // ── 送單 ────────────────────────────────────────────────────────────
+  /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
+   *
+   *  args 是該 RPC 除 p_line_user_id 外的具名參數 —— 多數是
+   *  { p_payload }，但提早下班收一串獨立參數、留停多一個 p_id。
+   *  業務失敗是 { ok:false, error } 不是例外，只看拋錯會把「額度不足」
+   *  當成送出成功。 */
+  async submitRequest(rpc: string, args: Row): Promise<string | null> {
+    const { data, error } = await this.rpc(rpc, args);
+    if (error) return (error as any).message ?? '送出失敗';
+    if (data && typeof data === 'object' && data.ok === false) {
+      return String(data.error ?? '送出失敗');
+    }
+    return null;
+  }
 }

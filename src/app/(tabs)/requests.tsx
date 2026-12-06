@@ -1,27 +1,95 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 
-import { C, NAV_SPACE } from '@/lib/theme';
+import { PageHeader, SectionLabel } from '@/components/kit';
+import { FORM_CATALOG, FormSpec } from '@/lib/formDefs';
+import { useApi } from '@/lib/identity';
+import { C, NAV_SPACE, Radii } from '@/lib/theme';
+import { useAsync } from '@/lib/useAsync';
 
-// 施工中 —— 外殼先通，內容逐頁搬。
+const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  leave: 'umbrella-outline',
+  overtime: 'time-outline',
+  correction: 'finger-print-outline',
+  early_leave: 'exit-outline',
+  off_request: 'calendar-outline',
+  shift_swap: 'swap-horizontal-outline',
+  resignation: 'log-out-outline',
+  loa: 'pause-circle-outline',
+  transfer: 'git-branch-outline',
+  headcount: 'person-add-outline',
+};
+const ACCENTS: Record<string, string> = {
+  出勤: C.info, 排班: C.purple, 人事: C.pink,
+};
+
 export default function RequestsScreen() {
-  const insets = useSafeAreaInsets();
+  const api = useApi();
+  const perms = useAsync(() => api.permissions(['nav.hr']), []);
+  const has = (code?: string) => !code || (perms.data?.has(code) ?? false);
+
+  const groups: Record<string, FormSpec[]> = {};
+  for (const f of FORM_CATALOG) {
+    if (!has(f.code)) continue;
+    (groups[f.group] ??= []).push(f);
+  }
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.bg }}
-      contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
-        <Text style={styles.title}>送出申請</Text>
-        <View style={styles.box}>
-          <Text style={styles.hint}>這一頁還在搬，外殼先通。</Text>
-        </View>
+    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
+      <PageHeader eyebrow="只顯示你有權限送的單" title="送出申請" />
+      <View style={{ paddingHorizontal: 18 }}>
+        {Object.entries(groups).map(([group, items]) => (
+          <View key={group}>
+            <SectionLabel>{group}</SectionLabel>
+            {items.map((f) => <Tile key={f.id} spec={f} />)}
+          </View>
+        ))}
       </View>
     </ScrollView>
   );
 }
 
+function Tile({ spec }: { spec: FormSpec }) {
+  const router = useRouter();
+  const open = () => {
+    if (spec.ready) router.push(`/form/${spec.id}` as any);
+    else ToastAndroid?.show?.(`「${spec.title}」還沒搬進 App，目前請先用 LINE 操作`, ToastAndroid.SHORT);
+  };
+  return (
+    <Pressable onPress={open} style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.85 : 1 }]}>
+      <View style={[styles.icon, { backgroundColor: dim(ACCENTS[spec.group]) }]}>
+        <Ionicons name={ICONS[spec.id] ?? 'document-outline'} size={21} color={ACCENTS[spec.group]} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title}>{spec.title}</Text>
+        {spec.hint ? <Text style={styles.hint}>{spec.hint}</Text> : null}
+      </View>
+      {spec.ready ? (
+        <Ionicons name="chevron-forward" size={20} color={C.textMuted} />
+      ) : (
+        <View style={styles.soon}><Text style={styles.soonText}>施工中</Text></View>
+      )}
+    </Pressable>
+  );
+}
+
+function dim(c: string) {
+  if (c === C.info) return C.infoDim;
+  if (c === C.pink) return '#F6EAEE';
+  if (c === C.purple) return '#EEEAF4';
+  return C.surfaceAlt;
+}
+
 const styles = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '700', color: C.text, letterSpacing: -0.5, marginTop: 8 },
-  box: { marginTop: 24, padding: 22, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-  hint: { fontSize: 14, color: C.textMuted },
+  tile: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+    borderRadius: Radii.lg, padding: 15, marginBottom: 10,
+  },
+  icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 16, fontWeight: '700', color: C.text },
+  hint: { fontSize: 12.5, color: C.textMuted, marginTop: 3 },
+  soon: { backgroundColor: C.track, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  soonText: { fontSize: 10.5, fontWeight: '700', color: C.textMuted },
 });
