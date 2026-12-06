@@ -53,7 +53,7 @@ export default function RequestsScreen() {
 function Tile({ spec }: { spec: FormSpec }) {
   const router = useRouter();
   const open = () => {
-    if (spec.ready) router.push(`/form/${spec.id}` as any);
+    if (spec.ready) router.push((spec.route ?? `/form/${spec.id}`) as any);
     else ToastAndroid?.show?.(`「${spec.title}」還沒搬進 App，目前請先用 LINE 操作`, ToastAndroid.SHORT);
   };
   return (

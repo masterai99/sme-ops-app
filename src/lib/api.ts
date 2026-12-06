@@ -323,6 +323,61 @@ export class Api {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  // ── 其他讀取頁 ──────────────────────────────────────────────────────
+  /** 我的福利。{ ok, leave[], bonus[] } */
+  async benefits(): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_my_benefits');
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  /** 公司文件。{ ok, documents[], categories[] } */
+  async documents(): Promise<{ documents: Row[]; categories: string[] }> {
+    const { data } = await this.rpc('liff_list_documents');
+    return {
+      documents: rows(data?.documents),
+      categories: Array.isArray(data?.categories) ? data.categories : [],
+    };
+  }
+
+  /** 待認領的代班。欄位：absent_emp_name/shift_date/shift_label/store/reason/expires_at */
+  async openCoverRequests(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_open_cover_requests')).data);
+  }
+
+  /** 認領一筆代班。回 null 成功，否則錯誤訊息。 */
+  async claimCover(id: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_claim_cover_request', { p_id: id });
+    if (error) return (error as any).message ?? '認領失敗';
+    if (data && typeof data === 'object' && data.ok === false) return String(data.error ?? '認領失敗');
+    return null;
+  }
+
+  /** 打卡異常（月結核對）。欄位：diff_date/diff_type/expected_shift/expected_hours/
+   *  actual_clock_in/actual_clock_out/message */
+  async attendanceDiff(yearMonth: string): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_get_my_attendance_diff', { p_year_month: yearMonth })).data);
+  }
+
+  /** 我的排休申請。 */
+  async listOffRequests(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_off_requests')).data);
+  }
+
+  /** 送出一天排休。liff_insert_off_request(p_line_user_id, p_date, p_reason)。 */
+  async insertOffRequest(date: string): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_insert_off_request', { p_date: date, p_reason: null });
+    if (error) return (error as any).message ?? '送出失敗';
+    if (data && typeof data === 'object' && data.error) return String(data.error);
+    return null;
+  }
+
+  async deleteOffRequest(id: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_delete_off_request', { p_id: id });
+    if (error) return (error as any).message ?? '刪除失敗';
+    if (data && typeof data === 'object' && data.ok === false) return String(data.error ?? '刪除失敗');
+    return null;
+  }
+
   // ── 送單 ────────────────────────────────────────────────────────────
   /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
    *

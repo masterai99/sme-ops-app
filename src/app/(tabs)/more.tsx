@@ -28,15 +28,22 @@ const CATALOG: Section[] = [
       { label: '假期額度', icon: 'umbrella-outline', route: '/balances', ready: true },
       { label: '補休餘額', icon: 'hourglass-outline', route: '/balances', ready: true },
       { label: '我的申請進度', icon: 'git-commit-outline', route: '/submissions', ready: true },
-      { label: '我的福利', icon: 'gift-outline' },
+      { label: '我的福利', icon: 'gift-outline', route: '/benefits', ready: true },
     ],
   },
   {
     title: '排班',
     items: [
       { label: '我的班表', icon: 'calendar-outline', route: '/schedule', ready: true },
-      { label: '待認領代班', icon: 'swap-horizontal-outline' },
-      { label: '打卡異常', icon: 'alert-circle-outline' },
+      { label: '待認領代班', icon: 'swap-horizontal-outline', route: '/cover', ready: true },
+      { label: '打卡異常', icon: 'alert-circle-outline', route: '/attendance-issues', ready: true },
+    ],
+  },
+  {
+    title: '學習與文件',
+    items: [
+      { label: '公司文件', icon: 'folder-open-outline', route: '/documents', ready: true },
+      { label: '教育訓練', icon: 'school-outline' },
     ],
   },
   {

@@ -197,14 +197,14 @@ export const FORM_DEFS: Record<string, FormDef> = {
 };
 
 // ＋申請 列表的目錄（含還沒做的，標施工中）
-export type FormSpec = { id: string; title: string; group: string; hint?: string; code?: string; ready: boolean };
+export type FormSpec = { id: string; title: string; group: string; hint?: string; code?: string; ready: boolean; route?: string };
 
 export const FORM_CATALOG: FormSpec[] = [
   { id: 'leave', title: '請假', group: '出勤', hint: '送出前先算額度，不夠會當場擋下', ready: true },
   { id: 'overtime', title: '加班申請', group: '出勤', hint: '接近每月 46 小時上限時會提醒', ready: true },
   { id: 'correction', title: '補打卡', group: '出勤', hint: '忘記打卡、打錯時間', ready: true },
   { id: 'early_leave', title: '提早下班登記', group: '出勤', hint: '店方安排提早下班，不計早退', ready: true },
-  { id: 'off_request', title: '排休申請', group: '排班', hint: '下個月希望休哪幾天', ready: false },
+  { id: 'off_request', title: '排休申請', group: '排班', hint: '下個月希望休哪幾天', ready: true, route: '/off-request' },
   { id: 'shift_swap', title: '換班', group: '排班', hint: '找同店同事互換', ready: false },
   { id: 'resignation', title: '離職申請', group: '人事', ready: true },
   { id: 'loa', title: '留職停薪', group: '人事', ready: true },
