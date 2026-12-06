@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -30,6 +31,7 @@ function greeting(): string {
 
 export default function HomeScreen() {
   const api = useApi();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const me = useAsync(() => api.me(), []);
@@ -124,11 +126,13 @@ export default function HomeScreen() {
             label="今天班表"
             value={todayShift ? todayShift.split(' – ')[0] : '休'}
             sub={todayShift ? `至 ${todayShift.split(' – ')[1]}` : '沒有排班'}
+            onPress={() => router.push('/schedule')}
           />
           <Mini
             label="特休剩餘"
             value={annualRemain ? trim(annualRemain.value) : '—'}
             sub={annualRemain ? annualRemain.unit : '尚無資料'}
+            onPress={() => router.push('/balances')}
           />
         </View>
 
@@ -140,10 +144,10 @@ export default function HomeScreen() {
   );
 }
 
-function Mini({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Mini({ label, value, sub, onPress }: { label: string; value: string; sub: string; onPress?: () => void }) {
   return (
     <View style={{ flex: 1 }}>
-      <SoftCard colors={C.plainCard}>
+      <SoftCard colors={C.plainCard} onPress={onPress}>
         <Text style={styles.miniLabel}>{label}</Text>
         <Text style={styles.miniValue}>{value}</Text>
         <Text style={styles.miniSub}>{sub}</Text>

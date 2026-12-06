@@ -1,4 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -8,6 +10,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { C, Gap, Radii } from '@/lib/theme';
 
@@ -135,6 +138,83 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
+/** 子頁頂部返回列。返回不了就回「我的」。 */
+export function BackHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.backHeader, { paddingTop: insets.top + 6 }]}>
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/more'))}
+        hitSlop={10}
+        style={{ padding: 6 }}>
+        <Ionicons name="arrow-back" size={24} color={C.text} />
+      </Pressable>
+      <Text style={styles.backTitle}>{title}</Text>
+      <View style={{ flex: 1 }} />
+      {right}
+    </View>
+  );
+}
+
+/** 大標頁首（分頁頁用，無返回鍵）。 */
+export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, marginBottom: 6 }}>
+      {eyebrow ? <Text style={{ fontSize: 13, color: C.textMuted }}>{eyebrow}</Text> : null}
+      <Text style={styles.pageTitle}>{title}</Text>
+    </View>
+  );
+}
+
+type Step = { label?: string; name?: string; status?: string; reject_reason?: string };
+
+/** 簽核鏈時間軸。status 是英文代碼：completed/current/rejected/pending。 */
+export function ChainTimeline({ steps }: { steps: Step[] }) {
+  const meta = (s?: string) => {
+    switch (s) {
+      case 'completed':
+        return { c: C.accent, icon: 'checkmark' as const, label: '已核准' };
+      case 'current':
+        return { c: C.warning, icon: 'ellipsis-horizontal' as const, label: '簽核中' };
+      case 'rejected':
+        return { c: C.danger, icon: 'close' as const, label: '已退回' };
+      default:
+        return { c: C.textMuted, icon: 'ellipse-outline' as const, label: '等待中' };
+    }
+  };
+  return (
+    <View>
+      {steps.map((st, i) => {
+        const m = meta(st.status);
+        const last = i === steps.length - 1;
+        return (
+          <View key={i} style={{ flexDirection: 'row' }}>
+            <View style={{ alignItems: 'center', width: 26 }}>
+              <View style={[styles.dot, { backgroundColor: st.status === 'pending' ? C.track : dim(m.c) }]}>
+                <Ionicons name={m.icon} size={14} color={m.c} />
+              </View>
+              {!last && <View style={styles.line} />}
+            </View>
+            <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : 18 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styles.stepLabel}>{st.label ?? `第 ${i + 1} 關`}</Text>
+                <View style={{ flex: 1 }} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: m.c }}>{m.label}</Text>
+              </View>
+              <Text style={styles.stepName}>{st.name ?? '未指定'}</Text>
+              {st.reject_reason ? (
+                <Text style={styles.stepReason}>退回原因：{st.reject_reason}</Text>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function dim(color: string): string {
   switch (color) {
     case C.accent:
@@ -191,4 +271,18 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 14, color: C.textSecondary },
   infoValue: { fontSize: 14, fontWeight: '600', color: C.text, flexShrink: 1, textAlign: 'right' },
+  backHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 6, gap: 4 },
+  backTitle: { fontSize: 19, fontWeight: '700', color: C.text },
+  pageTitle: { fontSize: 30, fontWeight: '700', color: C.text, letterSpacing: -1, marginTop: 4 },
+  dot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  line: { width: 2, flex: 1, backgroundColor: C.border, marginVertical: 3 },
+  stepLabel: { fontSize: 14.5, fontWeight: '700', color: C.text },
+  stepName: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
+  stepReason: { fontSize: 13, color: C.danger, marginTop: 4 },
 });

@@ -1,27 +1,118 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { C, NAV_SPACE } from '@/lib/theme';
+import { PageHeader } from '@/components/kit';
+import { useApi } from '@/lib/identity';
+import { C, NAV_SPACE, Radii } from '@/lib/theme';
+import { useAsync } from '@/lib/useAsync';
 
-// 施工中 —— 外殼先通，內容逐頁搬。
+type Entry = {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route?: string;
+  code?: string; // 需要的權限碼
+  ready?: boolean;
+};
+
+type Section = { title: string; items: Entry[] };
+
+// 只有人資的東西。費用報銷/門市稽核/維修/調撥/收款/預購不搬進來，
+// CRM/POS/庫存…留電腦版。一個畫面、權限驅動，不是每角色一套。
+const CATALOG: Section[] = [
+  {
+    title: '我的',
+    items: [
+      { label: '薪資袋', icon: 'wallet-outline', route: '/salary', ready: true },
+      { label: '出勤紀錄', icon: 'checkbox-outline', route: '/attendance', ready: true },
+      { label: '假期額度', icon: 'umbrella-outline', route: '/balances', ready: true },
+      { label: '補休餘額', icon: 'hourglass-outline', route: '/balances', ready: true },
+      { label: '我的申請進度', icon: 'git-commit-outline', route: '/submissions', ready: true },
+      { label: '我的福利', icon: 'gift-outline' },
+    ],
+  },
+  {
+    title: '排班',
+    items: [
+      { label: '我的班表', icon: 'calendar-outline', route: '/schedule', ready: true },
+      { label: '待認領代班', icon: 'swap-horizontal-outline' },
+      { label: '打卡異常', icon: 'alert-circle-outline' },
+    ],
+  },
+  {
+    title: '主管',
+    items: [
+      { label: '團隊出勤', icon: 'people-outline', code: 'nav.dashboard' },
+      { label: '排班管理', icon: 'create-outline', code: 'nav.schedule.basic' },
+      { label: '人事管理', icon: 'id-card-outline', code: 'nav.hr' },
+      { label: '員工資料', icon: 'person-outline', code: 'nav.org.employees' },
+      { label: '招募', icon: 'person-add-outline', code: 'nav.talent' },
+    ],
+  },
+];
+
+const PERM_CODES = ['nav.dashboard', 'nav.schedule.basic', 'nav.hr', 'nav.org.employees', 'nav.talent'];
+
 export default function MoreScreen() {
-  const insets = useSafeAreaInsets();
+  const api = useApi();
+  const me = useAsync(() => api.me(), []);
+  const perms = useAsync(() => api.permissions(PERM_CODES), []);
+
+  const has = (code?: string) => !code || (perms.data?.has(code) ?? false);
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.bg }}
-      contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
-        <Text style={styles.title}>我的</Text>
-        <View style={styles.box}>
-          <Text style={styles.hint}>這一頁還在搬，外殼先通。</Text>
-        </View>
+    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
+      <PageHeader eyebrow="你有權限的功能" title={(me.data?.name as string) ?? '我的'} />
+      <View style={{ paddingHorizontal: 18 }}>
+        {CATALOG.map((sec) => {
+          const visible = sec.items.filter((e) => has(e.code));
+          if (!visible.length) return null;
+          return (
+            <View key={sec.title}>
+              <Text style={styles.section}>{sec.title}</Text>
+              <View style={styles.grid}>
+                {visible.map((e) => (
+                  <Tile key={e.label} entry={e} />
+                ))}
+              </View>
+            </View>
+          );
+        })}
       </View>
     </ScrollView>
   );
 }
 
+function Tile({ entry }: { entry: Entry }) {
+  const router = useRouter();
+  const ready = !!entry.ready && !!entry.route;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.tile, { opacity: pressed && ready ? 0.85 : 1 }]}
+      onPress={() => ready && router.push(entry.route as any)}>
+      <View style={[styles.tileIcon, { backgroundColor: ready ? C.accentDim : C.surfaceAlt }]}>
+        <Ionicons name={entry.icon} size={22} color={ready ? C.accent : C.textMuted} />
+      </View>
+      <Text style={[styles.tileLabel, { color: ready ? C.text : C.textSecondary }]}>{entry.label}</Text>
+      {!ready && <Text style={styles.soon}>施工中</Text>}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '700', color: C.text, letterSpacing: -0.5, marginTop: 8 },
-  box: { marginTop: 24, padding: 22, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-  hint: { fontSize: 14, color: C.textMuted },
+  section: { fontSize: 13, fontWeight: '700', color: C.textMuted, marginTop: 18, marginBottom: 10, letterSpacing: 0.5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: {
+    width: '47.5%',
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: Radii.lg,
+    padding: 16,
+    minHeight: 108,
+    justifyContent: 'space-between',
+  },
+  tileIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  tileLabel: { fontSize: 16, fontWeight: '700', marginTop: 14 },
+  soon: { position: 'absolute', top: 14, right: 14, fontSize: 10.5, fontWeight: '700', color: C.textMuted },
 });
