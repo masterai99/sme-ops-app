@@ -6,6 +6,7 @@ import '../auth/permissions.dart';
 import 'api.dart';
 import 'approval_api.dart';
 import 'clock_api.dart';
+import 'leave_codes.dart';
 
 /// Demo 模式：整支 App 跑在假資料上。
 ///
@@ -313,6 +314,14 @@ class _DemoApi implements Api {
             'start_date': _d(10),
             'status': '已核准',
           },
+          // 真資料的 type 會回英文代碼（comp / annual），不只中文 ——
+          // 放一筆進來確認顯示前有翻成中文
+          {
+            'id': 80,
+            'type': 'comp',
+            'start_date': _d(60),
+            'status': '已核准',
+          },
         ],
         'overtimes': [
           ..._submitted.where((r) => r['_bucket'] == 'overtimes'),
@@ -345,7 +354,7 @@ class _DemoApi implements Api {
           ...m,
           '_type': e.value.$2,
           '_label': e.key == 'leaves' && '${m['type'] ?? ''}'.isNotEmpty
-              ? '${m['type']}'
+              ? leaveTypeName(m['type'])
               : e.value.$1,
         });
       }

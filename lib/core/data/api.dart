@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'leave_codes.dart';
+
 /// 後端存取層 —— 直接沿用現行 `liff_*` RPC，不另造一套。
 ///
 /// 那些 RPC 的業務邏輯（假別額度、班表淨工時、簽核鏈解析、軟刪過濾）是長期
@@ -180,7 +182,8 @@ class Api {
       MapEntry<String, (String, String)> e, Map<String, dynamic> row) {
     if (e.key == 'leaves') {
       final t = '${row['type'] ?? ''}'.trim();
-      if (t.isNotEmpty && t != 'null') return t;
+      // type 會中英混用（特休 / annual / comp）→ 一律過代碼表翻成中文
+      if (t.isNotEmpty && t != 'null') return leaveTypeName(t);
     }
     return e.value.$1;
   }
