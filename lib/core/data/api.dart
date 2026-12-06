@@ -131,18 +131,66 @@ class Api {
     return const [];
   }
 
+  /// 單據桶名 → (顯示名稱, `liff_get_request_chain` 吃的 type)。
+  ///
+  /// 桶名是對 live DB 實測出來的，不是猜的。
+  static const submissionBuckets = <String, (String, String)>{
+    'leaves': ('請假', 'leave'),
+    'overtimes': ('加班', 'overtime'),
+    'corrections': ('補打卡', 'correction'),
+    'trips': ('出差', 'trip'),
+    'expenses': ('經常性費用', 'expense'),
+    'expense_requests': ('費用申請', 'expense_request'),
+    'form_submissions': ('自訂表單', 'form_submission'),
+    'resignations': ('離職', 'resignation'),
+    'loas': ('留職停薪', 'loa'),
+    'transfers': ('人事異動', 'transfer'),
+    'headcounts': ('人力需求', 'headcount'),
+  };
+
   /// 我送出過的單與目前進度。一般員工的「通知」頁主要看這個 ——
   /// 他們沒有簽核權，待我處理永遠是空的。
+  ///
+  /// **這支回的是分桶物件，不是陣列**（leaves / overtimes / corrections …
+  /// 共 11 個桶），跟 `liff_list_pending_approvals` 同一個形狀。
+  /// 當成陣列解會永遠拿到空清單，而且不會報任何錯 —— 畫面只是一直空著。
+  ///
+  /// 攤平時補上 `_type`（簽核鏈用）與 `_label`（顯示用），
+  /// 讓畫面不必從中文字串反推是哪種單。
   Future<List<Map<String, dynamic>>> mySubmissions() async {
     final r = await _rpc('liff_list_my_submissions');
-    if (r is List) return _rows(r);
-    if (r is Map) {
-      // 有些 liff_* 會包一層信封
-      for (final k in const ['items', 'rows', 'data', 'submissions']) {
-        if (r[k] is List) return _rows(r[k]);
+    if (r is List) return _rows(r); // 舊版若回裸陣列仍相容
+    if (r is! Map) return const [];
+
+    final out = <Map<String, dynamic>>[];
+    for (final e in submissionBuckets.entries) {
+      for (final row in _rows(r[e.key])) {
+        out.add({...row, '_type': e.value.$2, '_label': _label(e, row)});
       }
     }
-    return const [];
+    // 新的排前面。各桶各自有序，合起來就亂了。
+    out.sort((a, b) => _sortKey(b).compareTo(_sortKey(a)));
+    return out;
+  }
+
+  /// 顯示名稱。請假用假別（特休／病假…）比「請假」具體；
+  /// 其他桶一律用桶名 —— 例如補打卡的 `type` 是英文代碼 `clock_in`，
+  /// 一律拿 `type` 來顯示就會在清單上看到「clock_in #310」。
+  static String _label(
+      MapEntry<String, (String, String)> e, Map<String, dynamic> row) {
+    if (e.key == 'leaves') {
+      final t = '${row['type'] ?? ''}'.trim();
+      if (t.isNotEmpty && t != 'null') return t;
+    }
+    return e.value.$1;
+  }
+
+  static String _sortKey(Map<String, dynamic> r) {
+    for (final k in const ['created_at', 'start_date', 'date', 'effective_date']) {
+      final v = '${r[k] ?? ''}';
+      if (v.isNotEmpty && v != 'null') return v;
+    }
+    return '';
   }
 
   // ── 薪資 ───────────────────────────────────────────────────────────

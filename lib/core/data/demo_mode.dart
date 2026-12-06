@@ -258,6 +258,16 @@ class _DemoApi implements Api {
   /// 這樣「送出 → 回我的申請」看得到剛送的那筆，整條流程才驗得起來。
   static final _submitted = <Map<String, dynamic>>[];
 
+  /// 送出的 RPC → 它會進哪個桶（對齊 liff_list_my_submissions 的分桶）
+  static const _rpcBuckets = <String, String>{
+    'liff_insert_leave_request': 'leaves',
+    'liff_insert_overtime_request': 'overtimes',
+    'liff_insert_clock_correction': 'corrections',
+    'liff_insert_resignation_request': 'resignations',
+    'liff_upsert_loa': 'loas',
+    'liff_insert_personnel_transfer_request': 'transfers',
+  };
+
   static const _rpcLabels = <String, String>{
     'liff_insert_leave_request': '請假',
     'liff_insert_overtime_request': '加班',
@@ -276,6 +286,7 @@ class _DemoApi implements Api {
         ? Map<String, dynamic>.from(args['p_payload'] as Map)
         : <String, dynamic>{};
     _submitted.insert(0, {
+      '_bucket': _rpcBuckets[rpc] ?? 'leaves',
       'id': 9000 + _submitted.length,
       'type': payload['type'] ?? _rpcLabels[rpc] ?? '申請',
       'start_date': payload['start_date'] ??
@@ -291,34 +302,64 @@ class _DemoApi implements Api {
     return null;
   }
 
+  // 真的 RPC 回的是分桶物件（leaves/overtimes/corrections…），不是陣列。
+  // 這裡照同樣形狀給，攤平的邏輯才有被測到。
+  Future<Map<String, dynamic>> listMySubmissionsRaw() async => {
+        'leaves': [
+          ..._submitted.where((r) => r['_bucket'] == 'leaves'),
+          {
+            'id': 921,
+            'type': '特休',
+            'start_date': _d(10),
+            'status': '已核准',
+            'current_step': 3,
+            'total_steps': 3,
+          },
+        ],
+        'overtimes': [
+          ..._submitted.where((r) => r['_bucket'] == 'overtimes'),
+          {
+            'id': 1513,
+            'date': _d(2),
+            'start_date': _d(2),
+            'status': '簽核中',
+            'current_step': 2,
+            'total_steps': 4,
+          },
+        ],
+        'corrections': [
+          ..._submitted.where((r) => r['_bucket'] == 'corrections'),
+          {
+            'id': 310,
+            'date': _d(3),
+            'start_date': _d(3),
+            'status': '已退回',
+            'current_step': 1,
+            'total_steps': 2,
+          },
+        ],
+      };
+
   @override
-  Future<List<Map<String, dynamic>>> mySubmissions() async => [
-        ..._submitted,
-        {
-          'id': 921,
-          'type': '特休',
-          'start_date': _d(10),
-          'status': '已核准',
-          'current_step': 3,
-          'total_steps': 3,
-        },
-        {
-          'id': 1513,
-          'type': '加班',
-          'start_date': _d(2),
-          'status': '簽核中',
-          'current_step': 2,
-          'total_steps': 4,
-        },
-        {
-          'id': 310,
-          'type': '補打卡',
-          'date': _d(3),
-          'status': '已退回',
-          'current_step': 1,
-          'total_steps': 2,
-        },
-      ];
+  Future<List<Map<String, dynamic>>> mySubmissions() async {
+    final raw = await listMySubmissionsRaw();
+    final out = <Map<String, dynamic>>[];
+    for (final e in Api.submissionBuckets.entries) {
+      for (final row in (raw[e.key] as List? ?? const [])) {
+        final m = Map<String, dynamic>.from(row as Map);
+        out.add({
+          ...m,
+          '_type': e.value.$2,
+          '_label': e.key == 'leaves' && '${m['type'] ?? ''}'.isNotEmpty
+              ? '${m['type']}'
+              : e.value.$1,
+        });
+      }
+    }
+    out.sort((a, b) => '${b['start_date'] ?? b['date'] ?? ''}'
+        .compareTo('${a['start_date'] ?? a['date'] ?? ''}'));
+    return out;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> myPayrollRecords({int limit = 12}) async =>

@@ -91,11 +91,12 @@ class _CardState extends ConsumerState<_Card> {
   Widget build(BuildContext context) {
     final r = widget.row;
     final status = '${r['status'] ?? ''}';
-    final type = '${r['type'] ?? '申請'}';
+    // _label / _type 由 Api.mySubmissions 從桶名補上 —— 比從中文字串反推可靠
+    final type = '${r['_label'] ?? '申請'}';
     final id = (r['id'] as num?)?.toInt();
     final step = (r['current_step'] as num?)?.toInt();
     final total = (r['total_steps'] as num?)?.toInt();
-    final chainType = _chainType(type);
+    final chainType = r['_type'] as String?;
 
     return SoftCard(
       colors: AppColors.plainCard,
@@ -168,14 +169,4 @@ class _CardState extends ConsumerState<_Card> {
     return AppColors.warning;
   }
 
-  /// 單據名稱 → `liff_get_request_chain` 吃的 type。
-  /// 不在清單上的（例如自訂表單）就不展開，而不是送一個它不認得的字串。
-  static String? _chainType(String type) {
-    if (type.contains('假') && !type.contains('加班')) return 'leave';
-    if (type.contains('加班')) return 'overtime';
-    if (type.contains('補打卡') || type.contains('補登')) return 'correction';
-    if (type.contains('出差')) return 'trip';
-    if (type.contains('費用')) return 'expense_request';
-    return null;
-  }
 }
