@@ -173,9 +173,13 @@ export class Api {
     return out;
   }
 
-  /** 一張單的簽核鏈。status 是英文代碼：completed/current/rejected/pending。 */
+  /** 一張單的簽核鏈。status 是英文代碼：completed/current/rejected/pending。
+   *
+   *  **這支只收 (p_type, p_id)，不收 p_line_user_id** —— 實測若多帶
+   *  p_line_user_id 會變成找不到多載而回 404，鏈永遠載不到、畫面空白。
+   *  所以直接走 supabase.rpc，不經會自動補 p_line_user_id 的 this.rpc。 */
   async requestChain(type: string, id: number): Promise<Row[]> {
-    const { data } = await this.rpc('liff_get_request_chain', {
+    const { data } = await supabase.rpc('liff_get_request_chain', {
       p_type: type,
       p_id: id,
     });
