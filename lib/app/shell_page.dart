@@ -70,8 +70,13 @@ class _NavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      // 高度要容得下凸出來的 ＋ 鈕，不是只容得下膠囊。
+      // Stack 預設是 Clip.hardEdge，超出框的部分會被切掉：
+      // 原本 74 高，＋ 鈕 bottom:22、60 高 → 頂端落在 −8，
+      // 於是圓形被削平一塊、連陰影一起不見。
+      // 90 = 22（距底）+ 60（直徑）+ 8（留給陰影）。膠囊仍貼底，位置不變。
       child: SizedBox(
-        height: 74,
+        height: 90,
         child: Stack(alignment: Alignment.bottomCenter, children: [
           Container(
             height: 62,
