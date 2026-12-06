@@ -1,0 +1,190 @@
+import { supabase } from './supabase';
+import { leaveTypeName } from './leaveCodes';
+
+// 後端存取層 —— 沿用現有的 liff_* RPC，零重寫。
+//
+// 每一支的簽章、回傳形狀都在 2026-12 用真員工（洪伯嘉#10、劉家君#75）
+// 對 live DB 實測過，不是照猜的。踩過的坑都寫在對應方法的註解裡 ——
+// 這層是 Flutter 版累積下來、跨框架不變的資產，RN 照搬即可。
+
+export type Row = Record<string, any>;
+
+function rows(r: any): Row[] {
+  return Array.isArray(r) ? r.filter((x) => x && typeof x === 'object') : [];
+}
+
+export class Api {
+  constructor(private lineUserId: string) {}
+
+  /** 每支 RPC 第一個參數都是 p_line_user_id。 */
+  private rpc(fn: string, args: Row = {}) {
+    return supabase.rpc(fn, { p_line_user_id: this.lineUserId, ...args });
+  }
+
+  // ── 身分 ────────────────────────────────────────────────────────────
+  async me(): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_employee_by_line_user');
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  /** 生效權限碼。liff_my_permissions 正式庫尚未建（實測 404），
+   *  所以逐碼問 liff_has_permission(p_perm_code) 當 fallback。 */
+  async permissions(codes: string[]): Promise<Set<string>> {
+    const out = new Set<string>();
+    const results = await Promise.all(
+      codes.map(async (code) => {
+        const { data } = await this.rpc('liff_has_permission', {
+          p_perm_code: code,
+        });
+        return data === true ? code : null;
+      })
+    );
+    for (const c of results) if (c) out.add(c);
+    return out;
+  }
+
+  // ── 打卡 / 出勤 ─────────────────────────────────────────────────────
+  /** 出勤「工作日」：凌晨 6 點前算前一天（夜班跨午夜）。 */
+  static workDay(now = new Date()): string {
+    const tw = new Date(now.getTime() + 8 * 3600_000); // 轉 UTC+8
+    const d =
+      tw.getUTCHours() < 6
+        ? new Date(tw.getTime() - 86400_000)
+        : tw;
+    return d.toISOString().slice(0, 10);
+  }
+
+  /** 今日打卡。liff_get_today_attendance 是 SETOF → 陣列，沒打卡是空陣列。 */
+  async todayAttendance(date = Api.workDay()): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_today_attendance', {
+      p_date: date,
+    });
+    const list = rows(data);
+    return list.length ? list[0] : null;
+  }
+
+  /** 某月打卡紀錄（SETOF attendance_records）。欄位已用劉家君真資料驗過：
+   *  date / clock_in / clock_out / total_hours / is_late / status / clock_in_mode。 */
+  async attendanceMonth(yearMonth: string): Promise<Row[]> {
+    const { data } = await this.rpc('liff_get_my_attendance_month', {
+      p_year_month: yearMonth,
+    });
+    return rows(data);
+  }
+
+  /** 可打卡門市（含座標與允許半徑）。這支收 p_employee_id，不是 p_line_user_id。 */
+  async clockStores(employeeId: number): Promise<Row[]> {
+    const { data } = await supabase.rpc('liff_get_stores_for_employee', {
+      p_employee_id: employeeId,
+    });
+    return rows(data);
+  }
+
+  // ── 班表 ────────────────────────────────────────────────────────────
+  /** 某月班表。參數 p_year_month（YYYY-MM），RETURNS TABLE → 陣列。
+   *  欄位：sched_date / start_time / end_time（已驗）。 */
+  async scheduleMonth(yearMonth: string): Promise<Row[]> {
+    const { data } = await this.rpc('liff_get_my_schedule_month', {
+      p_year_month: yearMonth,
+    });
+    return rows(data);
+  }
+
+  // ── 假 / 餘額 ───────────────────────────────────────────────────────
+  /** 各假別餘額。leave_type 是英文代碼（annual/sick/family_care…），
+   *  也可能是自訂結算名稱（中文）。顯示前過 leaveTypeName。 */
+  async leaveBalances(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_get_my_leave_balances');
+    return rows(data);
+  }
+
+  /** 特休額度（§38 唯一真相）。回 { ok, is_pt, ft_days, pt_hours, years_worked }。
+   *  **勿**自己從 leave_balances 加減特休 —— 那欄可能是舊週年期殘留。 */
+  async annualEntitlement(refYear?: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_leave_annual_entitlement', {
+      p_ref_year: refYear ?? null,
+    });
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  /** 補休餘額。回 { ok, total_remaining, total_reserved, ledgers[] }。
+   *  ledgers 每筆有到期日 —— 只顯示總額會漏掉「哪筆快過期」。 */
+  async compTimeBalance(): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_my_comp_time_balance');
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  // ── 薪資 ────────────────────────────────────────────────────────────
+  /** 薪資紀錄。回 { ok, records } 信封，不是裸陣列 —— 當陣列解會永遠空。 */
+  async payrollRecords(limit = 12): Promise<Row[]> {
+    const { data } = await this.rpc('liff_get_my_payroll_records', {
+      p_limit: limit,
+    });
+    if (!data || data.ok !== true) return [];
+    return rows(data.records);
+  }
+
+  // ── 我送出的單 ──────────────────────────────────────────────────────
+  /** 桶名 → [顯示名稱, liff_get_request_chain 吃的 type]。實測桶名。 */
+  static readonly SUBMISSION_BUCKETS: Record<string, [string, string]> = {
+    leaves: ['請假', 'leave'],
+    overtimes: ['加班', 'overtime'],
+    corrections: ['補打卡', 'correction'],
+    trips: ['出差', 'trip'],
+    expenses: ['經常性費用', 'expense'],
+    expense_requests: ['費用申請', 'expense_request'],
+    form_submissions: ['自訂表單', 'form_submission'],
+    resignations: ['離職', 'resignation'],
+    loas: ['留職停薪', 'loa'],
+    transfers: ['人事異動', 'transfer'],
+    headcounts: ['人力需求', 'headcount'],
+  };
+
+  /** 我送出過的單。**回的是 11 桶物件，不是陣列** —— 當陣列解會永遠空、
+   *  且不報錯。攤平並補 _type（簽核鏈用）/ _label（顯示用）。
+   *  請假用假別當標題（過代碼表），其他桶用桶名。 */
+  async mySubmissions(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_my_submissions');
+    if (Array.isArray(data)) return rows(data); // 舊版若回裸陣列仍相容
+    if (!data || typeof data !== 'object') return [];
+
+    const out: Row[] = [];
+    for (const [bucket, [label, type]] of Object.entries(
+      Api.SUBMISSION_BUCKETS
+    )) {
+      for (const row of rows(data[bucket])) {
+        const t = String(row.type ?? '').trim();
+        out.push({
+          ...row,
+          _type: type,
+          _label:
+            bucket === 'leaves' && t && t !== 'null'
+              ? leaveTypeName(t)
+              : label,
+        });
+      }
+    }
+    // 各桶各自有序，合起來要重排；新的在前。
+    const key = (r: Row) =>
+      String(
+        r.created_at ?? r.start_date ?? r.date ?? r.effective_date ?? ''
+      );
+    out.sort((a, b) => key(b).localeCompare(key(a)));
+    return out;
+  }
+
+  /** 一張單的簽核鏈。status 是英文代碼：completed/current/rejected/pending。 */
+  async requestChain(type: string, id: number): Promise<Row[]> {
+    const { data } = await this.rpc('liff_get_request_chain', {
+      p_type: type,
+      p_id: id,
+    });
+    return rows(data);
+  }
+
+  // ── 下拉選項 ────────────────────────────────────────────────────────
+  async lookup(fn: string): Promise<Row[]> {
+    const { data } = await this.rpc(fn);
+    return rows(data);
+  }
+}
