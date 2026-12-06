@@ -26,19 +26,25 @@ final _compProvider =
 });
 
 /// 假別代碼 → 中文。後端一律用英文代碼。
+// 對齊 LIFF 的 LEAVE_CODE_MAP（leaveBalanceCalc.js）。
+// 之前 key 寫成 family / funeral / injury，跟真代碼 family_care /
+// bereavement / occupational 對不上，畫面會直接顯示英文代碼。
 const _names = <String, String>{
   'annual': '特休',
   'sick': '病假',
   'personal': '事假',
-  'menstrual': '生理假',
-  'family': '家庭照顧假',
-  'funeral': '喪假',
-  'marriage': '婚假',
   'official': '公假',
+  'disaster': '天災',
   'maternity': '產假',
   'paternity': '陪產假',
+  'parental': '育嬰假',
+  'menstrual': '生理假',
+  'marriage': '婚假',
+  'bereavement': '喪假',
+  'family_care': '家庭照顧假',
+  'occupational': '公傷病假',
+  'nursing': '哺乳時間',
   'prenatal': '產檢假',
-  'injury': '公傷病假',
   'comp': '補休',
 };
 

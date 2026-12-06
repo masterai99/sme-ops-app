@@ -94,8 +94,6 @@ class _CardState extends ConsumerState<_Card> {
     // _label / _type 由 Api.mySubmissions 從桶名補上 —— 比從中文字串反推可靠
     final type = '${r['_label'] ?? '申請'}';
     final id = (r['id'] as num?)?.toInt();
-    final step = (r['current_step'] as num?)?.toInt();
-    final total = (r['total_steps'] as num?)?.toInt();
     final chainType = r['_type'] as String?;
 
     return SoftCard(
@@ -125,9 +123,12 @@ class _CardState extends ConsumerState<_Card> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             StatusChip(status.isEmpty ? '處理中' : status,
                 color: _statusColor(status)),
-            if (step != null && total != null && total > 0) ...[
+            // 進度在展開的簽核鏈裡看 —— 單據列本身沒有總關數（total_steps
+            // 不存在），而 current_step 在已結案的單上是歷史停留位置、
+            // 不是「卡在第幾關」，擺在這裡只會誤導。
+            if (chainType != null && id != null) ...[
               const SizedBox(height: 5),
-              Text('第 $step 關／共 $total 關',
+              Text(_open ? '收合' : '看簽核進度',
                   style: const TextStyle(
                       fontSize: 11.5, color: AppColors.textMuted)),
             ],

@@ -124,6 +124,8 @@ class _DemoApi implements Api {
           'expires_at': '2027-02-28'},
         {'leave_type': 'sick', 'total_days': 30, 'used_days': 2},
         {'leave_type': 'personal', 'total_days': 14, 'used_days': 1},
+        {'leave_type': 'family_care', 'total_days': 7, 'used_days': 0},
+        {'leave_type': 'menstrual', 'total_days': 1, 'used_days': 0},
       ];
 
   @override
@@ -296,8 +298,6 @@ class _DemoApi implements Api {
           args['p_date'],
       'date': payload['date'] ?? args['p_date'],
       'status': '待審核',
-      'current_step': 1,
-      'total_steps': 3,
     });
     return null;
   }
@@ -312,8 +312,6 @@ class _DemoApi implements Api {
             'type': '特休',
             'start_date': _d(10),
             'status': '已核准',
-            'current_step': 3,
-            'total_steps': 3,
           },
         ],
         'overtimes': [
@@ -323,8 +321,6 @@ class _DemoApi implements Api {
             'date': _d(2),
             'start_date': _d(2),
             'status': '簽核中',
-            'current_step': 2,
-            'total_steps': 4,
           },
         ],
         'corrections': [
@@ -334,8 +330,6 @@ class _DemoApi implements Api {
             'date': _d(3),
             'start_date': _d(3),
             'status': '已退回',
-            'current_step': 1,
-            'total_steps': 2,
           },
         ],
       };
