@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BackHeader, ChainTimeline, EmptyState, Loading, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
+import { BackHeader, ChainTimeline, EmptyState, InfoRow, Loading, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -67,10 +67,26 @@ function Card({ r }: { r: Record<string, any> }) {
         <View style={{ marginTop: 16 }}>
           <View style={styles.divider} />
           <View style={{ height: 14 }} />
-          {chain.loading ? <Loading /> : (chain.data ?? []).length === 0 ? (
-            <Text style={{ fontSize: 13, color: C.textMuted }}>這張單沒有簽核鏈紀錄</Text>
-          ) : (
+
+          {/* 申請人自己填的事由 */}
+          {reasonText(r) ? <InfoRow label="事由" value={reasonText(r)!} /> : null}
+
+          {/* 駁回理由（存在單據上，與有沒有簽核鏈無關）—— 這才是被退回時最想看的 */}
+          {rejectReason(r) ? (
+            <View style={styles.rejectBox}>
+              <Text style={styles.rejectLabel}>退回原因{processedBy(r) ? `（${processedBy(r)}）` : ''}</Text>
+              <Text style={styles.rejectText}>{rejectReason(r)}</Text>
+            </View>
+          ) : null}
+
+          {/* 簽核鏈：有快照就畫逐關；舊單沒有就用單據本身的處理結果補一句 */}
+          <View style={{ height: 8 }} />
+          {chain.loading ? <Loading /> : (chain.data ?? []).length > 0 ? (
             <ChainTimeline steps={chain.data ?? []} />
+          ) : processedBy(r) ? (
+            <InfoRow label={status.includes('核准') || status.includes('通過') ? '核准人' : '處理人'} value={processedBy(r)!} />
+          ) : (
+            <Text style={{ fontSize: 13, color: C.textMuted }}>這張單沒有逐關簽核紀錄</Text>
           )}
         </View>
       ) : null}
@@ -85,6 +101,21 @@ function when(r: Record<string, any>): string {
   }
   return '';
 }
+function rejectReason(r: Record<string, any>): string | null {
+  for (const k of ['reject_reason', 'rejection_reason']) {
+    const v = String(r[k] ?? '').trim();
+    if (v && v !== 'null') return v;
+  }
+  return null;
+}
+function reasonText(r: Record<string, any>): string | null {
+  const v = String(r.reason ?? '').trim();
+  return v && v !== 'null' ? v : null;
+}
+function processedBy(r: Record<string, any>): string | null {
+  const v = String(r.approved_by ?? '').trim();
+  return v && v !== 'null' ? v : null;
+}
 function statusColor(s: string): string {
   if (s.includes('核准') || s.includes('通過')) return C.accent;
   if (s.includes('退回') || s.includes('駁回')) return C.danger;
@@ -96,4 +127,7 @@ const styles = StyleSheet.create({
   when: { fontSize: 12.5, color: C.textMuted, marginTop: 3 },
   look: { fontSize: 11.5, color: C.textMuted, marginTop: 5 },
   divider: { height: 1, backgroundColor: C.border },
+  rejectBox: { backgroundColor: C.dangerDim, borderRadius: 12, padding: 12, marginTop: 8 },
+  rejectLabel: { fontSize: 12, fontWeight: '700', color: C.danger },
+  rejectText: { fontSize: 14, color: C.danger, marginTop: 4, lineHeight: 20 },
 });

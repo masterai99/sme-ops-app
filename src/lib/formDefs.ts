@@ -167,6 +167,34 @@ export const FORM_DEFS: Record<string, FormDef> = {
     }),
   },
 
+  // 需後端 liff_insert_headcount_request（migration 已寫，待套進 demo 庫）
+  headcount: {
+    id: 'headcount',
+    title: '人力需求單',
+    rpc: 'liff_insert_headcount_request',
+    accent: C.pink,
+    note: '核准後會自動開出招募職缺。只填必要欄位即可，細節可補在職務說明。',
+    fields: [
+      { key: 'job_title', label: '職務名稱', kind: 'text', hint: '例：門市 PT、業務助理' },
+      { key: 'headcount', label: '需求人數', kind: 'number', suffix: '人' },
+      {
+        key: 'job_type', label: '聘用類型', kind: 'select',
+        options: [['正職', '正職'], ['兼職', '兼職'], ['約聘', '約聘'], ['工讀', '工讀']],
+      },
+      { key: 'store_id', label: '需求門市', kind: 'lookup', required: false, lookup: { rpc: 'liff_list_stores' } },
+      { key: 'need_dept_id', label: '需求部門', kind: 'lookup', required: false, lookup: { rpc: 'liff_list_departments' } },
+      {
+        key: 'salary_type', label: '薪資類型', kind: 'select', required: false,
+        options: [['時薪', '時薪'], ['月薪', '月薪'], ['年薪', '年薪'], ['面議', '面議']],
+      },
+      { key: 'salary_range', label: '薪資範圍', kind: 'text', required: false, hint: '例：220 / 35000~45000 / 面議' },
+      { key: 'work_shift', label: '上班時段', kind: 'text', required: false },
+      { key: 'new_reason', label: '需求原因', kind: 'text', required: false },
+      { key: 'job_description', label: '職務說明', kind: 'text', required: false },
+      { key: 'other_conditions', label: '其他條件', kind: 'text', required: false },
+    ],
+  },
+
   transfer: {
     id: 'transfer',
     title: '人事異動',
