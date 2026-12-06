@@ -188,6 +188,70 @@ export class Api {
     return rows(data);
   }
 
+  // ── 打卡 ────────────────────────────────────────────────────────────
+  /** 打卡走 clock-in Edge Function（不是 RPC）。帶 line_user_id 就免 JWT。
+   *
+   *  **範圍判定在後端** —— 它會輪巡主要店 + additional_stores，GPS 不過
+   *  改試門市網路 IP。前端不要自己算一份當第二真相。這裡只負責送座標、
+   *  收結果並分類。
+   *
+   *  回傳統一成一個 outcome：
+   *   - { kind:'ok', record, method, locationName, reminder }
+   *   - { kind:'weakGps', reasons }      精度太差，確認後帶 force 再送
+   *   - { kind:'outOfRange', reasons, authorizedStores }
+   *   - { kind:'already' | 'error', message } */
+  async clockPunch(opts: {
+    employee?: string;
+    action: 'clock_in' | 'clock_out';
+    lat?: number; lng?: number; accuracy?: number;
+    clockMode?: 'normal' | 'outing';
+    forceWeakGps?: boolean;
+  }): Promise<Row> {
+    const body = {
+      line_user_id: this.lineUserId,
+      employee: opts.employee ?? null,
+      action: opts.action,
+      lat: opts.lat ?? null,
+      lng: opts.lng ?? null,
+      accuracy: opts.accuracy ?? null,
+      ip: null,
+      clock_mode: opts.clockMode ?? 'normal',
+      force_weak_gps: opts.forceWeakGps ?? false,
+    };
+    const { data, error } = await supabase.functions.invoke('clock-in', { body });
+    // functions.invoke 把非 2xx 當成錯誤丟出，細節在 error.context
+    if (error) {
+      let detail: any = null;
+      try { detail = await (error as any).context?.json?.(); } catch {}
+      const reasons: string[] = Array.isArray(detail?.reasons) ? detail.reasons : [];
+      if (detail?.gps_weak) return { kind: 'weakGps', reasons, message: detail?.error };
+      if (Array.isArray(detail?.authorized_stores)) {
+        return { kind: 'outOfRange', reasons, authorizedStores: detail.authorized_stores, message: detail?.error };
+      }
+      return { kind: 'error', message: detail?.error ?? (error as any).message ?? '打卡失敗' };
+    }
+    return {
+      kind: 'ok',
+      record: data?.record,
+      method: data?.method,
+      locationName: data?.locationName,
+      reminder: data?.reminder,
+      clockMode: data?.clock_mode,
+    };
+  }
+
+  /** 兩點間距離（公尺）。純顯示用 —— 讓人按下去之前先知道大概多遠，
+   *  真正的範圍判定仍在後端。 */
+  static distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLng = ((lng2 - lng1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
   // ── 送單 ────────────────────────────────────────────────────────────
   /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
    *
