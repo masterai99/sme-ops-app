@@ -43,7 +43,7 @@ const CATALOG: Section[] = [
     title: '學習與文件',
     items: [
       { label: '公司文件', icon: 'folder-open-outline', route: '/documents', ready: true },
-      { label: '教育訓練', icon: 'school-outline' },
+      { label: '教育訓練', icon: 'school-outline', route: '/training', ready: true },
     ],
   },
   {

@@ -378,6 +378,31 @@ export class Api {
     return null;
   }
 
+  // ── 教育訓練 ────────────────────────────────────────────────────────
+  async trainingCourses(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_training_courses');
+    return rows(data?.courses);
+  }
+
+  async myEnrollments(): Promise<{ enrollments: Row[]; summary: Row }> {
+    const { data } = await this.rpc('liff_list_my_enrollments');
+    return { enrollments: rows(data?.enrollments), summary: data?.summary ?? {} };
+  }
+
+  async enrollCourse(courseId: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_enroll_course', { p_course_id: courseId });
+    if (error) return (error as any).message ?? '報名失敗';
+    if (data && typeof data === 'object' && data.error) return String(data.error);
+    return null;
+  }
+
+  async cancelEnrollment(enrollmentId: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_cancel_enrollment', { p_enrollment_id: enrollmentId });
+    if (error) return (error as any).message ?? '取消失敗';
+    if (data && typeof data === 'object' && data.error) return String(data.error);
+    return null;
+  }
+
   // ── 送單 ────────────────────────────────────────────────────────────
   /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
    *
