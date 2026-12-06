@@ -423,6 +423,25 @@ export class Api {
     return map[code] ?? String(code);
   }
 
+  // ── 主管：團隊 ──────────────────────────────────────────────────────
+  /** 同機構員工清單。{ ok, list[]{id,name,position,dept,store,...} } */
+  async listEmployees(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_employees');
+    return rows(data?.list);
+  }
+
+  /** 機構資訊。{ ok, name, address, tax_id, phone, logo_url } */
+  async orgInfo(): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_org_info');
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  /** 團隊某月請假。{ ok, month, leaves[] } */
+  async teamLeaves(yearMonth: string): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_team_leaves_in_month', { p_year_month: yearMonth });
+    return rows(data?.leaves);
+  }
+
   // ── 送單 ────────────────────────────────────────────────────────────
   /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
    *

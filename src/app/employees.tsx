@@ -1,0 +1,91 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useMemo, useState } from 'react';
+import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { BackHeader, EmptyState, Loading } from '@/components/kit';
+import { useApi } from '@/lib/identity';
+import { C, NAV_SPACE } from '@/lib/theme';
+import { useAsync } from '@/lib/useAsync';
+
+// 員工資料（主管查看）。可搜尋、依門市分組。查看用，不編輯 —— 編輯留電腦版。
+export default function EmployeesScreen() {
+  const api = useApi();
+  const q = useAsync(() => api.listEmployees(), []);
+  const [kw, setKw] = useState('');
+
+  const sections = useMemo(() => {
+    const list = (q.data ?? []).filter((e) => {
+      if (!kw.trim()) return true;
+      const s = `${e.name ?? ''}${e.name_en ?? ''}${e.position ?? ''}${e.dept ?? ''}${e.store ?? ''}`;
+      return s.toLowerCase().includes(kw.trim().toLowerCase());
+    });
+    const byStore: Record<string, any[]> = {};
+    for (const e of list) {
+      const store = String(e.store || '未分配門市');
+      (byStore[store] ??= []).push(e);
+    }
+    return Object.entries(byStore)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([title, data]) => ({ title, data }));
+  }, [q.data, kw]);
+
+  const total = (q.data ?? []).length;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <BackHeader title="員工資料" />
+      <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>
+        <View style={styles.search}>
+          <Ionicons name="search" size={18} color={C.textMuted} />
+          <TextInput
+            value={kw}
+            onChangeText={setKw}
+            placeholder={`搜尋 ${total} 位員工（姓名／職位／門市）`}
+            placeholderTextColor={C.textMuted}
+            style={{ flex: 1, marginLeft: 8, fontSize: 15, color: C.text, paddingVertical: 10 }}
+          />
+          {kw ? <Ionicons name="close-circle" size={18} color={C.textMuted} onPress={() => setKw('')} /> : null}
+        </View>
+      </View>
+
+      {q.loading ? <Loading /> : total === 0 ? (
+        <EmptyState title="沒有員工資料" hint="需要主管權限" />
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(item, i) => String(item.id ?? i)}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: NAV_SPACE }}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <Text style={styles.store}>{section.title}　·　{section.data.length} 人</Text>
+          )}
+          renderItem={({ item }) => <Row e={item} />}
+          ListEmptyComponent={<EmptyState title="找不到符合的員工" />}
+        />
+      )}
+    </View>
+  );
+}
+
+function Row({ e }: { e: Record<string, any> }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.avatar}>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: C.accent }}>{String(e.name ?? '?').slice(0, 1)}</Text>
+      </View>
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text style={styles.name}>{String(e.name ?? '')}{e.name_en ? `　${e.name_en}` : ''}</Text>
+        <Text style={styles.meta}>{[e.position, e.dept].filter(Boolean).join('　·　') || '—'}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  search: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14 },
+  store: { fontSize: 12.5, fontWeight: '700', color: C.textMuted, marginTop: 18, marginBottom: 8, letterSpacing: 0.5 },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 14, marginBottom: 10 },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 15.5, fontWeight: '700', color: C.text },
+  meta: { fontSize: 12.5, color: C.textMuted, marginTop: 3 },
+});
