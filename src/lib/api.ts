@@ -403,6 +403,26 @@ export class Api {
     return null;
   }
 
+  // ── 換班 ────────────────────────────────────────────────────────────
+  /** 某天我可以換給誰（同門市、當天也有班的同事）。 */
+  async swapCandidates(date: string): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_swap_candidates', { p_date: date })).data);
+  }
+
+  /** 送出換班申請。回 null 成功，否則錯誤訊息（已中文化常見碼）。 */
+  async requestShiftSwap(targetId: number, date: string, reason: string | null): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_request_shift_swap', {
+      p_payload: { target_id: targetId, swap_date: date, reason: reason },
+    });
+    const code = error?.message ?? (data && data.ok === false ? data.error : null);
+    if (!code) return null;
+    const map: Record<string, string> = {
+      TARGET_NO_SHIFT: '對方當天沒班', DIFFERENT_STORE: '不同門市，無法換班',
+      DUPLICATE_PENDING_SWAP: '已有未結案的換班申請',
+    };
+    return map[code] ?? String(code);
+  }
+
   // ── 送單 ────────────────────────────────────────────────────────────
   /** 送出一張申請單。回傳 null 代表成功，否則是要顯示的錯誤訊息。
    *

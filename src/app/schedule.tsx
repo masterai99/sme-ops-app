@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +12,7 @@ const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 // 我的班表。月曆而不是清單 —— 排班要看的是形狀（連上幾天、休在哪）。
 export default function ScheduleScreen() {
   const api = useApi();
+  const router = useRouter();
   const [month, setMonth] = useState(() => {
     const n = new Date();
     return { y: n.getFullYear(), m: n.getMonth() + 1 };
@@ -42,7 +44,11 @@ export default function ScheduleScreen() {
 
         {q.loading ? <Loading /> : (
           <>
-            <Calendar y={month.y} m={month.m} byDay={byDay} thisMonth={thisMonth} today={today.getDate()} />
+            <Calendar y={month.y} m={month.m} byDay={byDay} thisMonth={thisMonth} today={today.getDate()}
+              onSwap={(d) => router.push(`/swap?date=${month.y}-${String(month.m).padStart(2,'0')}-${String(d).padStart(2,'0')}` as any)} />
+            {Object.keys(byDay).length > 0 ? (
+              <Text style={styles.swapHint}>點未來有班的日期可申請換班</Text>
+            ) : null}
             {Object.keys(byDay).length === 0 ? (
               <EmptyState title="這個月還沒有班表" hint="排班發布後才看得到" />
             ) : (
@@ -55,7 +61,7 @@ export default function ScheduleScreen() {
   );
 }
 
-function Calendar({ y, m, byDay, thisMonth, today }: { y: number; m: number; byDay: Record<number, string>; thisMonth: boolean; today: number }) {
+function Calendar({ y, m, byDay, thisMonth, today, onSwap }: { y: number; m: number; byDay: Record<number, string>; thisMonth: boolean; today: number; onSwap: (d: number) => void }) {
   const days = new Date(y, m, 0).getDate();
   const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 週一起始
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
@@ -72,13 +78,14 @@ function Calendar({ y, m, byDay, thisMonth, today }: { y: number; m: number; byD
           const s = byDay[d];
           const on = !!s;
           const isToday = thisMonth && today === d;
+          const swappable = on && (!thisMonth ? isFuture(y, m, d) : d >= today);
           return (
-            <View key={i} style={styles.cell}>
+            <Pressable key={i} style={styles.cell} disabled={!swappable} onPress={() => onSwap(d)}>
               <View style={[styles.day, on && { backgroundColor: C.accentDim }, isToday && styles.todayRing]}>
                 <Text style={[styles.dayNum, { color: on ? C.accent : C.textSecondary }]}>{d}</Text>
                 <Text style={[styles.dayShift, { color: on ? C.accent : C.textMuted }]}>{on ? s.split(' – ')[0] : '休'}</Text>
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -123,6 +130,11 @@ function Stat({ label, value, unit }: { label: string; value: string; unit: stri
   );
 }
 
+function isFuture(y: number, m: number, d: number): boolean {
+  const t = new Date(); t.setHours(0,0,0,0);
+  return new Date(y, m - 1, d) >= t;
+}
+
 function hhmm(v: any): string | null {
   const s = String(v ?? '');
   if (!s || s === 'null') return null;
@@ -164,4 +176,5 @@ const styles = StyleSheet.create({
   todayRing: { borderWidth: 1.4, borderColor: C.text },
   dayNum: { fontSize: 14, fontWeight: '600' },
   dayShift: { fontSize: 9.5, fontWeight: '600', marginTop: 2 },
+  swapHint: { fontSize: 12, color: C.textMuted, textAlign: 'center', marginTop: 10, marginBottom: 4 },
 });

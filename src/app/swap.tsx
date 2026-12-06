@@ -1,0 +1,104 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { BackHeader, EmptyState, Loading, PillButton, SoftCard } from '@/components/kit';
+import { useApi } from '@/lib/identity';
+import { C, dimOf, NAV_SPACE } from '@/lib/theme';
+import { useAsync } from '@/lib/useAsync';
+
+// 換班。從班表點某天進來，列出當天同門市也有班的同事，選一位送出申請。
+// 對方同意後還要主管核准（兩段）。
+export default function SwapScreen() {
+  const { date } = useLocalSearchParams<{ date: string }>();
+  const api = useApi();
+  const router = useRouter();
+  const candidates = useAsync(() => (date ? api.swapCandidates(date) : Promise.resolve([])), [date]);
+
+  const [target, setTarget] = useState<number | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (target == null || !date || busy) return;
+    setBusy(true);
+    const err = await api.requestShiftSwap(target, date, reason.trim() || null);
+    setBusy(false);
+    if (err) Alert.alert('送出失敗', err);
+    else {
+      const name = (candidates.data ?? []).find((c) => Number(c.emp_id) === target)?.name ?? '對方';
+      Alert.alert('換班申請已送出', `等 ${name} 回覆，同意後再送主管核准`);
+      router.back();
+    }
+  };
+
+  const list = candidates.data ?? [];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <BackHeader title="申請換班" />
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: NAV_SPACE }}>
+        <View style={[styles.note, { backgroundColor: dimOf(C.purple) }]}>
+          <Text style={[styles.noteText, { color: C.purple }]}>
+            要換出去的是 <Text style={{ fontWeight: '800' }}>{date}</Text> 這天的班。
+            挑一位同門市、當天也有班的同事，對方同意後再送主管核准。
+          </Text>
+        </View>
+
+        <Text style={styles.label}>換給誰</Text>
+        {candidates.loading ? <Loading /> : list.length === 0 ? (
+          <EmptyState title="這天沒有可換的同事" hint="同門市且當天也有班的人才能互換" />
+        ) : (
+          list.map((c, i) => {
+            // 候選人的 id 欄位是 emp_id、班別是 shift（實測，不是 id/shift_label）
+            const id = Number(c.emp_id);
+            const on = target === id;
+            return (
+              <Pressable key={`${id}-${i}`} onPress={() => setTarget(id)}>
+                <SoftCard colors={on ? C.greenCard : C.plainCard}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={[styles.avatar, { backgroundColor: on ? C.accent : C.accentDim }]}>
+                      <Text style={{ fontSize: 17, fontWeight: '700', color: on ? C.white : C.accent }}>
+                        {String(c.name ?? '?').slice(0, 1)}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={styles.name}>{String(c.name ?? '')}</Text>
+                      {c.shift ? <Text style={styles.sub}>當天班別：{String(c.shift)}</Text> : null}
+                    </View>
+                    {on ? <Text style={{ color: C.accent, fontWeight: '700' }}>✓</Text> : null}
+                  </View>
+                </SoftCard>
+              </Pressable>
+            );
+          })
+        )}
+
+        {list.length ? (
+          <>
+            <Text style={[styles.label, { marginTop: 10 }]}>原因（選填）</Text>
+            <TextInput
+              value={reason}
+              onChangeText={setReason}
+              placeholder="例：家裡臨時有事"
+              placeholderTextColor={C.textMuted}
+              style={styles.input}
+            />
+            <View style={{ height: 18 }} />
+            <PillButton label="送出換班申請" expand busy={busy} disabled={target == null} onPress={submit} />
+          </>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  note: { borderRadius: 14, padding: 13, marginBottom: 18 },
+  noteText: { fontSize: 13, lineHeight: 21 },
+  label: { fontSize: 13.5, fontWeight: '700', color: C.textSecondary, marginBottom: 10 },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: '700', color: C.text },
+  sub: { fontSize: 12.5, color: C.textMuted, marginTop: 2 },
+  input: { borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, fontSize: 15, color: C.text, backgroundColor: C.surface },
+});
