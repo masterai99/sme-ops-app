@@ -1,0 +1,189 @@
+import { useMemo } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  EmptyState,
+  Eyebrow,
+  Loading,
+  PillButton,
+  SoftCard,
+  StatusChip,
+} from '@/components/kit';
+import { Api } from '@/lib/api';
+import { useApi } from '@/lib/identity';
+import { C, Gap, NAV_SPACE } from '@/lib/theme';
+import { useAsync } from '@/lib/useAsync';
+
+function hhmm(v: unknown): string | null {
+  const s = String(v ?? '');
+  if (!s || s === 'null') return null;
+  return s.length >= 5 ? s.slice(0, 5) : s;
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 11) return '早安';
+  if (h < 18) return '午安';
+  return '晚安';
+}
+
+export default function HomeScreen() {
+  const api = useApi();
+  const insets = useSafeAreaInsets();
+
+  const me = useAsync(() => api.me(), []);
+  const today = useAsync(() => api.todayAttendance(), []);
+  const sched = useAsync(() => {
+    const now = new Date();
+    return api.scheduleMonth(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+  }, []);
+  const ent = useAsync(() => api.annualEntitlement(), []);
+  const balances = useAsync(() => api.leaveBalances(), []);
+
+  const loading = me.loading;
+
+  const name = (me.data?.name as string) ?? '';
+  const inAt = hhmm(today.data?.clock_in);
+  const outAt = hhmm(today.data?.clock_out);
+  const done = !!inAt && !!outAt;
+
+  // 今天的班別
+  const todayShift = useMemo(() => {
+    const d = Api.workDay();
+    const row = (sched.data ?? []).find((r) => String(r.sched_date) === d);
+    const s = hhmm(row?.start_time);
+    const e = hhmm(row?.end_time);
+    return s && e ? `${s} – ${e}` : null;
+  }, [sched.data]);
+
+  // 特休剩餘：§38 額度 − leave_balances 的 annual used
+  const annualRemain = useMemo(() => {
+    if (!ent.data || ent.data.ok === false) return null;
+    const isPt = ent.data.is_pt === true;
+    const quota = Number(ent.data[isPt ? 'pt_hours' : 'ft_days'] ?? 0);
+    const annual = (balances.data ?? []).find((b) => String(b.leave_type) === 'annual');
+    const used = Number(annual?.used_days ?? 0);
+    return { value: (quota - used), unit: isPt ? '小時' : '天' };
+  }, [ent.data, balances.data]);
+
+  const reloadAll = () => {
+    me.reload();
+    today.reload();
+    sched.reload();
+    ent.reload();
+    balances.reload();
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top + 40 }]}>
+        <Loading />
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ paddingBottom: NAV_SPACE }}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={C.accent} />}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
+        {/* 問候 + 上班狀態 */}
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.date}>{dateLabel()}</Text>
+            <Text style={styles.greet}>{greeting()}，{name}</Text>
+          </View>
+          <View style={styles.statusPill}>
+            <View style={[styles.dot, { backgroundColor: inAt && !done ? C.accent : C.textMuted }]} />
+            <Text style={styles.statusText}>{inAt ? (done ? '已下班' : '上班中') : '未上班'}</Text>
+          </View>
+        </View>
+
+        {/* 今日打卡卡 */}
+        <SoftCard colors={C.greenCard} onPress={() => {}}>
+          <Eyebrow color={C.accent}>今日打卡{todayShift ? `　·　班表 ${todayShift}` : ''}</Eyebrow>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
+            <Text style={styles.clock}>{inAt ?? '—'}</Text>
+            <Text style={styles.clockSub}>
+              {inAt ? (done ? `下班 ${outAt}` : '已上班 · 尚未打下班卡') : '尚未打卡'}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            <View style={{ flex: 1 }}>
+              <PillButton label={inAt ? (done ? '今日完成' : '下班打卡') : '上班打卡'} expand onPress={() => {}} />
+            </View>
+            <PillButton label="外出" primary={false} onPress={() => {}} />
+          </View>
+        </SoftCard>
+
+        {/* 兩格小數據 */}
+        <View style={{ flexDirection: 'row', gap: 13, marginTop: 2 }}>
+          <Mini
+            label="今天班表"
+            value={todayShift ? todayShift.split(' – ')[0] : '休'}
+            sub={todayShift ? `至 ${todayShift.split(' – ')[1]}` : '沒有排班'}
+          />
+          <Mini
+            label="特休剩餘"
+            value={annualRemain ? trim(annualRemain.value) : '—'}
+            sub={annualRemain ? annualRemain.unit : '尚無資料'}
+          />
+        </View>
+
+        {me.error ? (
+          <EmptyState title="讀取失敗" hint={String(me.error)} />
+        ) : null}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Mini({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <SoftCard colors={C.plainCard}>
+        <Text style={styles.miniLabel}>{label}</Text>
+        <Text style={styles.miniValue}>{value}</Text>
+        <Text style={styles.miniSub}>{sub}</Text>
+      </SoftCard>
+    </View>
+  );
+}
+
+function trim(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+function dateLabel(): string {
+  const d = new Date();
+  const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${wk}`;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
+  date: { fontSize: 13, color: C.textMuted },
+  greet: { fontSize: 28, fontWeight: '700', color: C.text, letterSpacing: -0.5, marginTop: 4 },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 4,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { fontSize: 13, fontWeight: '600', color: C.text },
+  clock: { fontSize: 52, fontWeight: '800', color: C.text, letterSpacing: -2, lineHeight: 54 },
+  clockSub: { fontSize: 14, color: C.textSecondary, marginLeft: 12, marginBottom: 8, flex: 1 },
+  miniLabel: { fontSize: 12.5, fontWeight: '700', color: C.textMuted },
+  miniValue: { fontSize: 25, fontWeight: '700', color: C.text, letterSpacing: -0.8, marginTop: 12, lineHeight: 26 },
+  miniSub: { fontSize: 11.5, color: C.textMuted, marginTop: 5 },
+});

@@ -1,0 +1,110 @@
+import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { C, Radii } from '@/lib/theme';
+
+// 底部導覽 —— 浮起的黑色膠囊 + 中央凸起的「＋申請」。
+// 沿用 Flutter 版定案的設計：膠囊貼底、＋ 鈕突出，內容區一路延伸到螢幕底。
+
+type Item = { name: string; label: string; icon: keyof typeof Ionicons.glyphMap };
+
+const ITEMS: (Item | 'add')[] = [
+  { name: 'clock', label: '打卡', icon: 'finger-print-outline' },
+  { name: 'index', label: '首頁', icon: 'home-outline' },
+  'add',
+  { name: 'inbox', label: '通知', icon: 'notifications-outline' },
+  { name: 'more', label: '我的', icon: 'person-outline' },
+];
+
+export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const current = state.routes[state.index].name;
+
+  const go = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    if (route) navigation.navigate(route.name);
+  };
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={styles.bar}>
+        {ITEMS.map((item, i) => {
+          if (item === 'add') {
+            return <View key="gap" style={{ width: 66 }} />;
+          }
+          const on = current === item.name;
+          return (
+            <Pressable
+              key={item.name}
+              style={styles.item}
+              onPress={() => go(item.name)}>
+              <Ionicons
+                name={item.icon}
+                size={21}
+                color={on ? C.white : '#8C887C'}
+              />
+              <Text style={[styles.label, { color: on ? C.white : '#8C887C', fontWeight: on ? '700' : '500' }]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* 中央凸起的＋申請 */}
+      <Pressable
+        style={[styles.addWrap, { bottom: Math.max(insets.bottom, 10) + 22 }]}
+        onPress={() => go('requests')}>
+        <View style={styles.add}>
+          <Ionicons name="add" size={30} color={C.accent} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  bar: {
+    flexDirection: 'row',
+    height: 62,
+    width: '100%',
+    backgroundColor: C.navBar,
+    borderRadius: Radii.pill,
+    alignItems: 'center',
+    shadowColor: '#17150F',
+    shadowOpacity: 0.2,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  label: { fontSize: 10.5 },
+  addWrap: { position: 'absolute', alignSelf: 'center' },
+  add: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: C.bg,
+    borderWidth: 2.2,
+    borderColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#17150F',
+    shadowOpacity: 0.15,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 10,
+  },
+});
