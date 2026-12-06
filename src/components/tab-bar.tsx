@@ -1,5 +1,6 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,13 +19,26 @@ const ITEMS: (Item | 'add')[] = [
   { name: 'more', label: '我的', icon: 'person-outline' },
 ];
 
-export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+// 分頁路由名 → expo-router 路徑。(tabs) group 在網址上是透明的，
+// index 就是根 '/'。
+const PATHS: Record<string, string> = {
+  clock: '/clock',
+  index: '/',
+  requests: '/requests',
+  inbox: '/inbox',
+  more: '/more',
+};
+
+export function FloatingTabBar({ state }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const current = state.routes[state.index].name;
 
+  // 用 expo-router 的 router 導航 —— 自訂 tabBar 的 props 裡 navigation
+  // 在 expo-router 下拿不到（是 undefined），用它才穩。
   const go = (name: string) => {
-    const route = state.routes.find((r) => r.name === name);
-    if (route) navigation.navigate(route.name);
+    const path = PATHS[name];
+    if (path) router.navigate(path as any);
   };
 
   return (
