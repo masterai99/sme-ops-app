@@ -68,14 +68,15 @@ export function FloatingTabBar({ state }: BottomTabBarProps) {
         {RIGHT.map((item) => <Tab key={item.name} item={item} />)}
       </View>
 
-      {/* 中央凸起的簽核中心 —— 只有主管看得到 */}
+      {/* 中央凸起的簽核中心 —— 只有主管看得到。加「簽核」字,不然光一顆盾牌看不懂 */}
       {isManager ? (
         <Pressable
-          style={[styles.addWrap, { bottom: Math.max(insets.bottom, 10) + 22 }]}
+          style={[styles.addWrap, { bottom: Math.max(insets.bottom, 10) + 20 }]}
           onPress={() => go('approve')}>
           <View style={[styles.add, current === 'approve' && { borderColor: C.green }]}>
-            <Ionicons name="shield-checkmark" size={26} color={C.accent} />
+            <Ionicons name="shield-checkmark" size={24} color={C.accent} />
           </View>
+          <Text style={[styles.addLabel, { color: current === 'approve' ? C.accent : INACTIVE }]}>簽核</Text>
         </Pressable>
       ) : null}
     </View>
@@ -92,11 +93,12 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   label: { fontSize: 10.5 },
-  addWrap: { position: 'absolute', alignSelf: 'center' },
+  addWrap: { position: 'absolute', alignSelf: 'center', alignItems: 'center' },
   add: {
-    width: 60, height: 60, borderRadius: 30,
+    width: 56, height: 56, borderRadius: 28,
     backgroundColor: C.bg2, borderWidth: 2.2, borderColor: C.accent,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: C.accent, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 10,
   },
+  addLabel: { fontSize: 10.5, fontWeight: '700', marginTop: 3 },
 });
