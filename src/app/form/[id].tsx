@@ -19,6 +19,7 @@ import { BackHeader, Loading, PillButton, SoftCard } from '@/components/kit';
 import { Attachment } from '@/lib/api';
 import { Field, FORM_DEFS, PROOF_REQUIRED_LEAVE } from '@/lib/formDefs';
 import { useApi } from '@/lib/identity';
+import { useLeaveBalances } from '@/lib/useLeaveBalances';
 import { C, dimOf, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
@@ -119,6 +120,9 @@ export default function FormScreen() {
             <Text style={[styles.noteText, { color: def.accent }]}>{def.note}</Text>
           </View>
         ) : null}
+
+        {/* 請假：顯示所選假別的餘額（對齊 LIFF 請假頁，單位小時） */}
+        {def.id === 'leave' ? <LeaveBalanceBanner type={String(values.type || '')} /> : null}
 
         <SoftCard colors={C.plainCard}>
           {visible.map((f) => (
@@ -337,12 +341,63 @@ function InputField({ value, hint, suffix, number, onChange }: { value?: string;
   );
 }
 
+// 請假餘額小卡 —— 跟著所選假別即時換（可申請 = 剩餘 − 簽核中）
+function LeaveBalanceBanner({ type }: { type: string }) {
+  const { loading, all, compData } = useLeaveBalances();
+  if (loading) {
+    return <View style={styles.balBanner}><Text style={styles.balMuted}>讀取餘額中…</Text></View>;
+  }
+  if (type === '補休') {
+    const remain = compData ? round1(num(compData.total_remaining)) : 0;
+    return (
+      <View style={[styles.balBanner, { borderColor: C.purple + '40', backgroundColor: C.purpleDim }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.balLabel}>補休 · 可用</Text>
+          <Text style={styles.balSub}>加班換得的補休時數</Text>
+        </View>
+        <Text style={[styles.balValue, { color: C.purple }]}>{remain} <Text style={styles.balUnit}>小時</Text></Text>
+      </View>
+    );
+  }
+  const b = all.find((x) => x.label === type);
+  if (!b) {
+    return (
+      <View style={styles.balBanner}>
+        <Text style={[styles.balLabel, { flex: 1 }]}>{type || '此假別'}</Text>
+        <Text style={styles.balMuted}>不限額度</Text>
+      </View>
+    );
+  }
+  const remain = Math.max(0, round1((b.total || 0) - (b.used || 0)));
+  const canApply = b.notStarted ? 0 : Math.max(0, round1(remain - (b.pending || 0)));
+  const color = b.notStarted ? C.orange : remain <= 0 ? C.danger : C.green;
+  return (
+    <View style={[styles.balBanner, { borderColor: color + '40', backgroundColor: dimOf(color) }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.balLabel}>{b.label} · 可申請</Text>
+        {b.notStarted
+          ? <Text style={styles.balSub}>期間尚未生效</Text>
+          : <Text style={styles.balSub}>剩 {remain} / 共 {round1(b.total)} 小時{b.pending ? ` · 簽核中 ${round1(b.pending)}` : ''}</Text>}
+      </View>
+      <Text style={[styles.balValue, { color }]}>{canApply} <Text style={styles.balUnit}>小時</Text></Text>
+    </View>
+  );
+}
+
+function num(v: any): number { const n = typeof v === 'number' ? v : parseFloat(String(v ?? 0)); return Number.isFinite(n) ? n : 0; }
+function round1(v: number): number { return Math.round((Number(v) || 0) * 10) / 10; }
 function pad(n: number) { return String(n).padStart(2, '0'); }
 function ymd(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
 const styles = StyleSheet.create({
   note: { borderRadius: 14, padding: 13, marginBottom: 16 },
   noteText: { fontSize: 13, lineHeight: 21 },
+  balBanner: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+  balLabel: { fontSize: 13, color: C.textSecondary, fontWeight: '700' },
+  balSub: { fontSize: 12, color: C.textMuted, marginTop: 3 },
+  balValue: { fontSize: 22, fontWeight: '800' },
+  balUnit: { fontSize: 12, fontWeight: '600', color: C.textMuted },
+  balMuted: { fontSize: 13, color: C.textMuted },
   label: { fontSize: 13.5, fontWeight: '700', color: C.textSecondary },
   optional: { fontSize: 11.5, color: C.textMuted },
   fieldHint: { fontSize: 12, color: C.textMuted, marginTop: 5 },

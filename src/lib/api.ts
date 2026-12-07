@@ -211,6 +211,26 @@ export class Api {
   /** 我送出過的單。**回的是 11 桶物件，不是陣列** —— 當陣列解會永遠空、
    *  且不報錯。攤平並補 _type（簽核鏈用）/ _label（顯示用）。
    *  請假用假別當標題（過代碼表），其他桶用桶名。 */
+  // ── 通知匣 ──────────────────────────────────────────────────────────
+  /** App 通知清單（最新在前）。來源 app_notifications（hr-notify 落地）。 */
+  async notifications(limit = 50): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_notifications', { p_limit: limit });
+    return rows(data);
+  }
+  /** 未讀數（給 tab 紅點）。 */
+  async notificationUnread(): Promise<number> {
+    const { data } = await this.rpc('liff_notification_unread_count');
+    return typeof data === 'number' ? data : 0;
+  }
+  /** 標記已讀；不帶 id = 全部標已讀。 */
+  async markNotificationRead(id?: number): Promise<void> {
+    await this.rpc('liff_mark_notification_read', { p_id: id ?? null });
+  }
+  /** 登記 Expo 推播 token（轉 dev build 後發免費推播用）。 */
+  async registerPushToken(token: string, platform?: string): Promise<void> {
+    await this.rpc('liff_register_push_token', { p_token: token, p_platform: platform ?? null });
+  }
+
   async mySubmissions(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_my_submissions');
     if (Array.isArray(data)) return rows(data); // 舊版若回裸陣列仍相容
