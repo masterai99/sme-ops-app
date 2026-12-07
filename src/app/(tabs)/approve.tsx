@@ -2,14 +2,15 @@ import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState, InfoRow, Loading, PageHeader, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
-import { Row } from '@/lib/api';
+import { Api, Row } from '@/lib/api';
 import { useApi } from '@/lib/identity';
 import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-// 分類：直接照「單別」分（請假／加班／補打卡／出差／希望休／離職…），對齊 LIFF 簽核中心的分頁。
-// 不再用人事/排班這種粗分組 —— 主管要的是一眼看出是哪種單。chip 由實際待簽的 _label 動態產生。
+// 分類：照「單別」分（請假／加班／補打卡／出差／希望休／離職…），對齊 LIFF 簽核中心的分頁。
+// 分類列「一律顯示」（即使現在沒待簽的單也看得到結構）；件數>0 才顯示數字徽章。
+const CATS = Object.entries(Api.APPROVAL_BUCKETS).map(([bucket, cfg]) => ({ bucket, label: cfg.label }));
 
 // 簽核中心 —— 主管專屬(底部中央鈕進來)。待我簽核／待確認的單都在這，核准或退回。
 export default function ApproveScreen() {
@@ -25,19 +26,14 @@ export default function ApproveScreen() {
   const empId = (me.data?.id as number) ?? undefined;
   const allItems = pending.data ?? [];
 
-  // 依單別（_label）動態產生分類，保留出現順序；每類帶件數
-  const types = useMemo(() => {
-    const order: string[] = [];
+  // 每個單別的件數（固定分類用 _bucket 當 key）
+  const counts = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const it of allItems) {
-      const k = String(it._label || '其他');
-      if (!(k in m)) { m[k] = 0; order.push(k); }
-      m[k] += 1;
-    }
-    return order.map((k) => ({ key: k, count: m[k] }));
+    for (const it of allItems) { const b = String(it._bucket); m[b] = (m[b] || 0) + 1; }
+    return m;
   }, [allItems]);
 
-  const list = cat === 'all' ? allItems : allItems.filter((it) => String(it._label || '其他') === cat);
+  const list = cat === 'all' ? allItems : allItems.filter((it) => String(it._bucket) === cat);
 
   const approve = (item: Row) => {
     Alert.alert('確認核准', summary(item), [
@@ -75,15 +71,13 @@ export default function ApproveScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
         <PageHeader eyebrow="待我簽核、待確認的單都在這" title="簽核中心" />
 
-        {/* 分類(件數) */}
-        {allItems.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catBar}>
-            <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
-            {types.map((t) => (
-              <CatChip key={t.key} label={t.key} count={t.count} on={cat === t.key} onPress={() => setCat(t.key)} />
-            ))}
-          </ScrollView>
-        ) : null}
+        {/* 分類列 —— 一律顯示（含沒件數的），讓分類結構一眼可見 */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catBar}>
+          <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
+          {CATS.map((c) => (
+            <CatChip key={c.bucket} label={c.label} count={counts[c.bucket] || 0} on={cat === c.bucket} onPress={() => setCat(c.bucket)} />
+          ))}
+        </ScrollView>
 
         <View style={{ paddingHorizontal: 18 }}>
           {pending.loading ? <Loading /> : allItems.length === 0 ? (
@@ -133,12 +127,15 @@ export default function ApproveScreen() {
 }
 
 function CatChip({ label, count, on, onPress }: { label: string; count: number; on: boolean; onPress: () => void }) {
+  const zero = count === 0;
   return (
-    <Pressable onPress={onPress} style={[styles.catChip, on && styles.catChipOn]}>
-      <Text style={[styles.catChipText, { color: on ? C.white : C.textSecondary }]}>{label}</Text>
-      <View style={[styles.catCount, { backgroundColor: on ? 'rgba(255,255,255,0.25)' : C.accentDim }]}>
-        <Text style={[styles.catCountText, { color: on ? C.white : C.accent }]}>{count}</Text>
-      </View>
+    <Pressable onPress={onPress} style={[styles.catChip, on && styles.catChipOn, !on && zero ? styles.catChipZero : null]}>
+      <Text style={[styles.catChipText, { color: on ? C.white : zero ? C.textMuted : C.textSecondary }]}>{label}</Text>
+      {count > 0 ? (
+        <View style={[styles.catCount, { backgroundColor: on ? 'rgba(255,255,255,0.25)' : C.accentDim }]}>
+          <Text style={[styles.catCountText, { color: on ? C.white : C.accent }]}>{count}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -196,6 +193,7 @@ const styles = StyleSheet.create({
   catBar: { paddingHorizontal: 18, paddingVertical: 8, gap: 8, flexDirection: 'row' },
   catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
   catChipOn: { backgroundColor: C.accent, borderColor: C.accent },
+  catChipZero: { opacity: 0.6 },
   catChipText: { fontSize: 14, fontWeight: '700' },
   catCount: { minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   catCountText: { fontSize: 11.5, fontWeight: '800' },
