@@ -21,6 +21,10 @@ export default function ClockScreen() {
 
   const stores = useAsync(() => (empId ? api.clockStores(empId) : Promise.resolve([])), [empId]);
   const today = useAsync(() => api.todayAttendance(), []);
+  const sched = useAsync(() => {
+    const n = new Date();
+    return api.scheduleMonth(`${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`);
+  }, []);
 
   const [fix, setFix] = useState<Fix>(null);
   const [locState, setLocState] = useState<'idle' | 'getting' | 'denied' | 'ok' | 'fail'>('idle');
@@ -60,6 +64,15 @@ export default function ClockScreen() {
   const done = !!inAt && !!outAt;
   const action: 'clock_in' | 'clock_out' | null = !inAt ? 'clock_in' : !outAt ? 'clock_out' : null;
 
+  // 今天的班表時段（6 點換工作日）
+  const todayShift = useMemo(() => {
+    const d = Api.workDay();
+    const row = (sched.data ?? []).find((r) => String(r.sched_date) === d);
+    const s = hhmm(row?.start_time);
+    const e = hhmm(row?.end_time);
+    return s && e ? `${s} – ${e}` : null;
+  }, [sched.data]);
+
   const punch = async (force = false) => {
     if (busy || !action) return;
     setBusy(true);
@@ -91,11 +104,14 @@ export default function ClockScreen() {
 
   if (me.loading) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 80 }}><Loading /></View>;
 
+  const hasStores = (stores.data?.length ?? 0) > 0;
+  const hrs = today.data?.total_hours != null ? num(today.data.total_hours) : null;
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <PageHeader eyebrow="範圍判定由系統依門市位置與網路決定" title="打卡" />
+      <PageHeader eyebrow={todayShift ? `今天班表 ${todayShift}` : dateLabel()} title="打卡" />
       <View style={{ paddingHorizontal: 18 }}>
-        {/* 狀態卡 */}
+        {/* 狀態卡：大時間 + 動作 */}
         <SoftCard colors={done ? C.plainCard : C.greenCard}>
           <Eyebrow color={done ? C.textMuted : C.accent}>今日打卡</Eyebrow>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
@@ -105,7 +121,7 @@ export default function ClockScreen() {
           {action ? (
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 18, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
-                <PillButton label={action === 'clock_in' ? '上班打卡' : '下班打卡'} expand busy={busy} onPress={() => punch(false)} />
+                <PillButton label={outing ? (action === 'clock_in' ? '外出上班' : '外出下班') : (action === 'clock_in' ? '上班打卡' : '下班打卡')} expand busy={busy} onPress={() => punch(false)} />
               </View>
               <PillButton label={outing ? '外出 ✓' : '外出'} primary={false} onPress={() => setOuting(!outing)} />
             </View>
@@ -114,35 +130,82 @@ export default function ClockScreen() {
           )}
         </SoftCard>
 
-        {/* 定位 / 門市 */}
+        {/* 今日紀錄：上班/下班/工時/狀態（你反映資訊太少，補這一塊）*/}
         <SoftCard colors={C.plainCard}>
-          <Eyebrow>目前位置</Eyebrow>
+          <Eyebrow>今日紀錄</Eyebrow>
           <View style={{ height: 10 }} />
-          {locState === 'getting' ? <InfoRow label="定位中…" value="" />
-            : locState === 'denied' ? <InfoRow label="定位權限" value="未允許" />
-            : locState === 'fail' ? <InfoRow label="定位" value="取得失敗" />
-            : (
-              <>
-                {nearest ? (
-                  <>
-                    <InfoRow label="最近門市" value={nearest.name || '—'} />
-                    <InfoRow label="距離" value={`${nearest.dist} 公尺（允許 ${nearest.radius}m）`} />
-                  </>
-                ) : <InfoRow label="最近門市" value="無法比對（門市未設座標）" />}
-                <InfoRow label="定位精度" value={fix ? `${Math.round(fix.accuracy)} 公尺` : '—'} />
-              </>
-            )}
-          <View style={{ height: 8 }} />
-          <PillButton label="重新定位" primary={false} onPress={getLocation} />
-          <Text style={styles.note}>須在門市 GPS 範圍或門市網路內才打得成功；若在門市 Wi-Fi 下，GPS 不過系統會改用網路位置判定。</Text>
+          {today.data ? (
+            <>
+              <InfoRow label="上班打卡" value={inAt ?? '—'} />
+              <InfoRow label="下班打卡" value={outAt ?? '—'} />
+              <InfoRow label="工時" value={hrs != null && hrs > 0 ? `${trim(hrs)} 小時` : '—'} />
+              <View style={styles.statusRow}>
+                <Text style={styles.statusLabel}>狀態</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {String(today.data.clock_in_mode) === 'outing' ? <StatusChip label="外出" color={C.info} /> : null}
+                  <StatusChip label={String(today.data.status || '正常')} color={statusColor(String(today.data.status || ''))} />
+                </View>
+              </View>
+            </>
+          ) : (
+            <Text style={styles.empty}>今天還沒有打卡紀錄。{todayShift ? `班表 ${todayShift}。` : ''}</Text>
+          )}
         </SoftCard>
 
-        {stores.data && stores.data.length === 0 ? (
-          <EmptyState title="沒有可打卡的門市" hint="請確認你的門市指派" />
-        ) : null}
+        {/* 定位：有綁門市才顯示範圍比對；沒綁就講清楚、不擺一排紅字 */}
+        {hasStores ? (
+          <SoftCard colors={C.plainCard}>
+            <Eyebrow>目前位置</Eyebrow>
+            <View style={{ height: 10 }} />
+            {locState === 'getting' ? <InfoRow label="定位中…" value="" />
+              : locState === 'denied' ? <InfoRow label="定位權限" value="未允許，請到系統設定開啟" />
+              : locState === 'fail' ? <InfoRow label="定位" value="取得失敗，請重試" />
+              : (
+                <>
+                  {nearest ? (
+                    <>
+                      <InfoRow label="最近門市" value={nearest.name || '—'} />
+                      <InfoRow label="距離" value={`${nearest.dist} 公尺（允許 ${nearest.radius}m）`} />
+                    </>
+                  ) : <InfoRow label="門市座標" value="未設定，改用門市網路判定" />}
+                  {fix && fix.accuracy > 0 ? <InfoRow label="定位精度" value={`${Math.round(fix.accuracy)} 公尺`} /> : null}
+                </>
+              )}
+            <View style={{ height: 8 }} />
+            <PillButton label="重新定位" primary={false} onPress={getLocation} />
+            <Text style={styles.note}>須在門市 GPS 範圍或門市網路內才打得成功；在門市 Wi-Fi 下，GPS 不過系統會改用網路位置判定。</Text>
+          </SoftCard>
+        ) : (
+          <SoftCard colors={C.plainCard}>
+            <Eyebrow>打卡方式</Eyebrow>
+            <View style={{ height: 8 }} />
+            <Text style={styles.empty}>
+              你目前沒有綁定打卡門市（總部／職務多半如此）。若店方請你支援門市，可用上方「外出」模式打卡，不驗門市範圍。
+            </Text>
+          </SoftCard>
+        )}
       </View>
     </ScrollView>
   );
+}
+
+function num(v: any): number {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? 0));
+  return Number.isFinite(n) ? n : 0;
+}
+function trim(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+function statusColor(s: string): string {
+  if (s === '遲到' || s === '早退') return C.warning;
+  if (s === '曠職' || s.includes('異常')) return C.danger;
+  if (s === '外出' || s === '正常' || s === '') return C.accent;
+  return C.textSecondary;
+}
+function dateLabel(): string {
+  const d = new Date();
+  const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${wk}`;
 }
 
 function hhmm(v: any): string | null {
@@ -154,5 +217,8 @@ function hhmm(v: any): string | null {
 const styles = StyleSheet.create({
   big: { fontSize: 52, fontWeight: '800', color: C.text, letterSpacing: -2, lineHeight: 54 },
   sub: { fontSize: 14, color: C.textSecondary, marginLeft: 12, marginBottom: 8, flex: 1 },
+  statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 9 },
+  statusLabel: { fontSize: 14, color: C.textSecondary },
+  empty: { fontSize: 13.5, color: C.textSecondary, lineHeight: 21 },
   note: { fontSize: 12, color: C.textMuted, marginTop: 10, lineHeight: 18 },
 });

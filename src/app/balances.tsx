@@ -21,10 +21,13 @@ export default function BalancesScreen() {
   const others = rows.filter((b) => String(b.leave_type) !== 'annual');
   const e = ent.data;
   const isPt = e?.is_pt === true;
+  // 照各假別本來的單位 —— 特休是以「天」為單位發的（§38），一天的工時又因
+  // 排班而異，硬 ×8 換小時不準。兼職的 pt_hours 後端已按實際工時算成小時。
+  // 「小時為最小單位」是請假當下的事（表單填小時），不是餘額顯示。
   const quota = num(e?.[isPt ? 'pt_hours' : 'ft_days']);
   const used = num(annual[0]?.used_days);
-  const hasAnnual = e && e.ok !== false;
   const unit = isPt ? '小時' : '天';
+  const hasAnnual = e && e.ok !== false;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
@@ -69,7 +72,7 @@ export default function BalancesScreen() {
             ) : null}
 
             {!hasAnnual && !others.length ? <EmptyState title="還沒有額度資料" hint="到職滿半年後才會有特休" /> : null}
-            <Text style={styles.foot}>實際可請天數以人資核定為準。</Text>
+            <Text style={styles.foot}>實際可請天數／時數以人資核定為準。</Text>
           </>
         )}
       </View>
