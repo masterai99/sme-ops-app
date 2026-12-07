@@ -8,15 +8,8 @@ import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-// 分類(對齊 LIFF 簽核中心:人事/經費/排班/任務/異動/自訂表單)。
-// 經費桶目前 liff_list_pending_approvals 沒回,故不列;有回時再補。
-const CATEGORIES: { key: string; label: string; buckets: string[] }[] = [
-  { key: 'hr', label: '人事', buckets: ['leaves', 'overtimes', 'corrections', 'trips'] },
-  { key: 'schedule', label: '排班', buckets: ['off_requests', 'shift_swaps_for_peer', 'shift_swaps_for_manager'] },
-  { key: 'task', label: '任務', buckets: ['task_confirmations'] },
-  { key: 'transfer', label: '異動', buckets: ['resignation_requests', 'leave_of_absence_requests', 'personnel_transfer_requests', 'headcount_requests'] },
-  { key: 'form', label: '自訂表單', buckets: ['form_submissions'] },
-];
+// 分類：直接照「單別」分（請假／加班／補打卡／出差／希望休／離職…），對齊 LIFF 簽核中心的分頁。
+// 不再用人事/排班這種粗分組 —— 主管要的是一眼看出是哪種單。chip 由實際待簽的 _label 動態產生。
 
 // 簽核中心 —— 主管專屬(底部中央鈕進來)。待我簽核／待確認的單都在這，核准或退回。
 export default function ApproveScreen() {
@@ -32,17 +25,19 @@ export default function ApproveScreen() {
   const empId = (me.data?.id as number) ?? undefined;
   const allItems = pending.data ?? [];
 
-  // 每個分類的件數
-  const counts = useMemo(() => {
-    const m: Record<string, number> = { all: allItems.length };
-    for (const c of CATEGORIES) {
-      m[c.key] = allItems.filter((it) => c.buckets.includes(String(it._bucket))).length;
+  // 依單別（_label）動態產生分類，保留出現順序；每類帶件數
+  const types = useMemo(() => {
+    const order: string[] = [];
+    const m: Record<string, number> = {};
+    for (const it of allItems) {
+      const k = String(it._label || '其他');
+      if (!(k in m)) { m[k] = 0; order.push(k); }
+      m[k] += 1;
     }
-    return m;
+    return order.map((k) => ({ key: k, count: m[k] }));
   }, [allItems]);
 
-  const activeBuckets = CATEGORIES.find((c) => c.key === cat)?.buckets;
-  const list = cat === 'all' ? allItems : allItems.filter((it) => activeBuckets?.includes(String(it._bucket)));
+  const list = cat === 'all' ? allItems : allItems.filter((it) => String(it._label || '其他') === cat);
 
   const approve = (item: Row) => {
     Alert.alert('確認核准', summary(item), [
@@ -83,9 +78,9 @@ export default function ApproveScreen() {
         {/* 分類(件數) */}
         {allItems.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catBar}>
-            <CatChip label="全部" count={counts.all} on={cat === 'all'} onPress={() => setCat('all')} />
-            {CATEGORIES.filter((c) => counts[c.key] > 0).map((c) => (
-              <CatChip key={c.key} label={c.label} count={counts[c.key]} on={cat === c.key} onPress={() => setCat(c.key)} />
+            <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
+            {types.map((t) => (
+              <CatChip key={t.key} label={t.key} count={t.count} on={cat === t.key} onPress={() => setCat(t.key)} />
             ))}
           </ScrollView>
         ) : null}

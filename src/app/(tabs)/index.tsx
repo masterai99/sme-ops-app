@@ -4,6 +4,7 @@ import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading } from '@/components/kit';
+import QuickClock from '@/components/QuickClock';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -13,7 +14,7 @@ import { useAsync } from '@/lib/useAsync';
 type Menu = { emoji: string; label: string; route: string; color: string };
 
 const MENUS: Menu[] = [
-  { emoji: '⏰', label: '打卡', route: '/clock', color: C.accent },
+  // 打卡已移到頂部「快速打卡」卡，不再重複放格子
   { emoji: '💰', label: '查薪水', route: '/salary', color: C.green },
   { emoji: '📋', label: '請假', route: '/form/leave', color: C.blue },
   { emoji: '📅', label: '我的班表', route: '/schedule', color: C.blue },
@@ -107,6 +108,9 @@ export default function HomeScreen() {
           />
         </View>
       </View>
+
+      {/* 快速打卡（一打開就能打卡） */}
+      <QuickClock />
 
       {/* 功能選單 */}
       <View style={styles.menuHead}>
