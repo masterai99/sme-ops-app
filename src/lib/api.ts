@@ -13,6 +13,28 @@ function rows(r: any): Row[] {
   return Array.isArray(r) ? r.filter((x) => x && typeof x === 'object') : [];
 }
 
+// base64 → Uint8Array（RN 沒有可靠的 atob；storage.upload 吃 Uint8Array）。
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64ToBytes(b64: string): Uint8Array {
+  const clean = String(b64 || '').replace(/[^A-Za-z0-9+/]/g, '');
+  const len = Math.floor((clean.length * 3) / 4);
+  const out = new Uint8Array(len);
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64.indexOf(clean[i]);
+    const b = B64.indexOf(clean[i + 1]);
+    const c = B64.indexOf(clean[i + 2]);
+    const d = B64.indexOf(clean[i + 3]);
+    const n = (a << 18) | (b << 12) | ((c & 63) << 6) | (d & 63);
+    if (p < len) out[p++] = (n >> 16) & 255;
+    if (c !== -1 && p < len) out[p++] = (n >> 8) & 255;
+    if (d !== -1 && p < len) out[p++] = n & 255;
+  }
+  return out;
+}
+
+export type Attachment = { base64: string; name: string; mime: string };
+
 export class Api {
   constructor(private lineUserId: string) {}
 
@@ -122,6 +144,42 @@ export class Api {
   async benefitPolicies(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_benefit_policies');
     return rows(data);
+  }
+  /** 送出請假單，回傳真 id（附件要靠它寫回）。對齊 LIFF：insData?.id。 */
+  async insertLeaveRequest(args: Row): Promise<{ id: number | null; error: string | null }> {
+    const { data, error } = await this.rpc('liff_insert_leave_request', args);
+    if (error) return { id: null, error: (error as any).message ?? '送出失敗' };
+    if (data && typeof data === 'object' && (data as any).ok === false) {
+      return { id: null, error: String((data as any).error ?? '送出失敗') };
+    }
+    const id =
+      data && typeof data === 'object'
+        ? Number((data as any).id ?? (data as any).leave_id) || null
+        : typeof data === 'number'
+          ? data
+          : null;
+    return { id, error: null };
+  }
+  /** 上傳請假附件到 storage(leave-attachments)並寫回單據。對齊 LIFF uploadAttachments。 */
+  async uploadLeaveAttachments(empId: number, leaveId: number, files: Attachment[]): Promise<void> {
+    if (!files.length || !leaveId) return;
+    const urls: string[] = [];
+    for (const f of files) {
+      const safe = (f.name || 'file').replace(/[/\\?#%]+/g, '_').replace(/\s+/g, '_');
+      const path = `emp-${empId}/${leaveId}-${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from('leave-attachments').upload(path, b64ToBytes(f.base64), {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: f.mime || 'image/jpeg',
+      });
+      if (!error) {
+        const { data } = supabase.storage.from('leave-attachments').getPublicUrl(path);
+        if (data?.publicUrl) urls.push(data.publicUrl);
+      }
+    }
+    if (urls.length) {
+      await this.rpc('liff_set_leave_attachments', { p_id: leaveId, p_urls: urls });
+    }
   }
 
   // ── 薪資 ────────────────────────────────────────────────────────────

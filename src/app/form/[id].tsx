@@ -1,8 +1,10 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -14,7 +16,8 @@ import {
 } from 'react-native';
 
 import { BackHeader, Loading, PillButton, SoftCard } from '@/components/kit';
-import { Field, FORM_DEFS } from '@/lib/formDefs';
+import { Attachment } from '@/lib/api';
+import { Field, FORM_DEFS, PROOF_REQUIRED_LEAVE } from '@/lib/formDefs';
 import { useApi } from '@/lib/identity';
 import { C, dimOf, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -52,10 +55,13 @@ export default function FormScreen() {
   const set = (k: string, v: any) => setValues((p) => ({ ...p, [k]: v }));
   const visible = def.fields.filter((f) => (f.showIf ? f.showIf(values) : true));
 
+  const empId = (me.data?.id as number) ?? undefined;
+  const attachments: Attachment[] = Array.isArray(values.__attach) ? values.__attach : [];
+
   const submit = async () => {
     if (busy) return;
     for (const f of visible) {
-      if (f.required === false) continue;
+      if (f.required === false || f.kind === 'attach') continue;
       const v = values[f.key];
       if (v == null || String(v).trim() === '') {
         setError(`請填寫「${f.label}」`);
@@ -64,14 +70,34 @@ export default function FormScreen() {
     }
     const err = def.validate?.(values);
     if (err) { setError(err); return; }
+    // 證明必附（對齊 LIFF）：病/喪/婚/產/陪產/產檢/育嬰/公傷病 沒附附件擋下
+    if (def.id === 'leave' && PROOF_REQUIRED_LEAVE.has(String(values.type)) && attachments.length === 0) {
+      setError(`「${values.type}」需附上證明（診斷書／相關文件），以免被駁回`);
+      return;
+    }
 
     setBusy(true);
     setError(null);
     try {
       const filled: Record<string, any> = { ...values, ...(def.fixed ?? {}) };
+      delete filled.__attach; // 附件不進 RPC payload，另走 storage
       for (const k of Object.keys(filled)) {
         if (filled[k] == null || String(filled[k]).trim() === '') delete filled[k];
       }
+      // 請假：先 insert 拿真 id → 再上傳附件寫回（對齊 LIFF）
+      if (def.id === 'leave') {
+        const args = def.args ? def.args(filled) : { p_payload: filled };
+        const { id, error: insErr } = await api.insertLeaveRequest(args);
+        if (insErr) { setError(insErr); return; }
+        if (attachments.length && id && empId) {
+          try { await api.uploadLeaveAttachments(empId, id, attachments); }
+          catch (e) { /* 附件失敗不擋單據已送出 */ }
+        }
+        ToastAndroid?.show?.('請假已送出，等待簽核', ToastAndroid.LONG);
+        router.back();
+        return;
+      }
+
       const args = def.args ? def.args(filled) : { p_payload: filled };
       const failure = await api.submitRequest(def.rpc, args);
       if (failure) { setError(failure); return; }
@@ -83,8 +109,6 @@ export default function FormScreen() {
       setBusy(false);
     }
   };
-
-  const empId = (me.data?.id as number) ?? undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -130,8 +154,9 @@ function FieldView({ f, value, accent, empId, onChange }: {
         : f.kind === 'select' ? <SelectField options={f.options ?? []} value={value} accent={accent} onChange={onChange} />
         : f.kind === 'store' ? <StoreField value={value} accent={accent} empId={empId} onChange={onChange} />
         : f.kind === 'lookup' ? <LookupField lookup={f.lookup!} value={value} accent={accent} onChange={onChange} />
+        : f.kind === 'attach' ? <AttachField value={value} accent={accent} onChange={onChange} />
         : <InputField value={value} hint={f.hint} suffix={f.suffix} number={f.kind === 'number'} onChange={onChange} />}
-      {f.hint && f.kind === 'select' ? <Text style={styles.fieldHint}>{f.hint}</Text> : null}
+      {f.hint && (f.kind === 'select' || f.kind === 'attach') ? <Text style={styles.fieldHint}>{f.hint}</Text> : null}
     </View>
   );
 }
@@ -250,6 +275,52 @@ function LookupField({ lookup, value, accent, onChange }: { lookup: { rpc: strin
   return <SheetSelect options={options} value={value} accent={accent} onChange={onChange} />;
 }
 
+// 附件 —— 從相簿選圖(Expo Go 內建支援),帶 base64 給 storage 上傳。
+function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent: string; onChange: (v: Attachment[]) => void }) {
+  const list: Attachment[] = Array.isArray(value) ? value : [];
+  const pick = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { ToastAndroid?.show?.('需要相簿權限才能附檔', ToastAndroid.SHORT); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      base64: true,
+      quality: 0.6,
+      allowsMultipleSelection: true,
+      selectionLimit: 5,
+    });
+    if (res.canceled) return;
+    const picked: Attachment[] = res.assets
+      .filter((a) => a.base64)
+      .map((a, i) => ({
+        base64: a.base64 as string,
+        name: a.fileName || `photo-${Date.now()}-${i}.jpg`,
+        mime: a.mimeType || 'image/jpeg',
+      }));
+    onChange([...list, ...picked].slice(0, 5));
+  };
+  const remove = (i: number) => onChange(list.filter((_, idx) => idx !== i));
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {list.map((a, i) => (
+          <View key={i} style={styles.thumb}>
+            <Image source={{ uri: `data:${a.mime};base64,${a.base64}` }} style={styles.thumbImg} />
+            <Pressable style={styles.thumbX} onPress={() => remove(i)} hitSlop={6}>
+              <Ionicons name="close" size={14} color={C.white} />
+            </Pressable>
+          </View>
+        ))}
+        {list.length < 5 ? (
+          <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={pick}>
+            <Ionicons name="camera-outline" size={22} color={accent} />
+            <Text style={[styles.addAttachText, { color: accent }]}>加入</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function InputField({ value, hint, suffix, number, onChange }: { value?: string; hint?: string; suffix?: string; number?: boolean; onChange: (v: string) => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, paddingHorizontal: 14 }}>
@@ -282,4 +353,9 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.surface, margin: 12, borderRadius: 22, paddingVertical: 8 },
   sheetItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15 },
+  thumb: { width: 76, height: 76, borderRadius: 12, overflow: 'hidden', position: 'relative' },
+  thumbImg: { width: 76, height: 76, borderRadius: 12 },
+  thumbX: { position: 'absolute', top: 3, right: 3, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  addAttach: { width: 76, height: 76, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  addAttachText: { fontSize: 11.5, fontWeight: '700' },
 });

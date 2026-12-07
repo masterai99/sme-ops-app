@@ -3,7 +3,12 @@ import { C } from './theme';
 // 表單定義寫成資料，畫面只有一份引擎 —— 新增一種單是加一筆設定，
 // 不是寫一個新畫面。15 張單版面本來就一樣，各寫一次只會讓人每張重學。
 
-export type FieldKind = 'date' | 'time' | 'select' | 'number' | 'text' | 'store' | 'lookup';
+export type FieldKind = 'date' | 'time' | 'select' | 'number' | 'text' | 'store' | 'lookup' | 'attach';
+
+// 需附證明的假別（對齊 LIFF PROOF_REQUIRED_CODES）：病/喪/婚/產/陪產/產檢/育嬰/公傷病。
+export const PROOF_REQUIRED_LEAVE = new Set([
+  '病假', '喪假', '婚假', '產假', '陪產假', '產檢假', '育嬰假', '公傷病假',
+]);
 
 export type Field = {
   key: string;
@@ -61,6 +66,8 @@ export const FORM_DEFS: Record<string, FormDef> = {
       { key: 'start_time', label: '開始時間', kind: 'time', required: false, hint: '請整天可留空' },
       { key: 'end_time', label: '結束時間', kind: 'time', required: false },
       { key: 'reason', label: '事由', kind: 'text' },
+      { key: '__attach', label: '附件證明', kind: 'attach', required: false,
+        hint: '病假／喪假／婚假／產假等需附證明（診斷書等），以免被駁回' },
     ],
   },
 
