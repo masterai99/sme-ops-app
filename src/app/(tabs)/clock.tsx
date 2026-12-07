@@ -177,10 +177,10 @@ export default function ClockScreen() {
           </SoftCard>
         ) : (
           <SoftCard colors={C.plainCard}>
-            <Eyebrow>打卡方式</Eyebrow>
+            <Eyebrow>打卡門市</Eyebrow>
             <View style={{ height: 8 }} />
             <Text style={styles.empty}>
-              你目前沒有綁定打卡門市（總部／職務多半如此）。若店方請你支援門市，可用上方「外出」模式打卡，不驗門市範圍。
+              目前讀不到你的打卡門市設定。若店方請你支援，可用上方「外出」模式打卡（不驗門市範圍）；若你應該要能在門市打卡，請聯絡管理員確認門市指派。
             </Text>
           </SoftCard>
         )}
