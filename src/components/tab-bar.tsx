@@ -1,4 +1,3 @@
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -33,7 +32,11 @@ const PATHS: Record<string, string> = {
   approve: '/approve',
 };
 
-export function FloatingTabBar({ state }: BottomTabBarProps) {
+// 只用到 state.index / state.routes[].name；expo-router 與 react-navigation 的 state
+// 型別不完全相容，故用最小結構型別，避免被兩套 lib 的型別差異卡住。
+type TabBarState = { index: number; routes: { name: string }[] };
+
+export function FloatingTabBar({ state }: { state: TabBarState }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const api = useApi();

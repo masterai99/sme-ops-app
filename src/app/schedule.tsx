@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
 import { useApi } from '@/lib/identity';
-import { C, NAV_SPACE, Radii } from '@/lib/theme';
+import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];

@@ -51,6 +51,8 @@ export function useClock() {
     }
   }, []);
 
+  // 進頁面自動定位一次 —— 取定位本來就會更新狀態，非 cascading render
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { getLocation(); }, [getLocation]);
 
   // 最近門市（純顯示＋範圍判定）；門市沒設座標時 hasCoords=false，不擋範圍

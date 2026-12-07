@@ -19,6 +19,8 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []): State<T
 
   useEffect(() => {
     let alive = true;
+    // 取資料前進 loading —— fetch-in-effect 的正常用法，非 cascading render
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
     fn()

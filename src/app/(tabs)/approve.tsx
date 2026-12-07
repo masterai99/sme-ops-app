@@ -28,7 +28,7 @@ export default function ApproveScreen() {
   const [cat, setCat] = useState('all');
 
   const empId = (me.data?.id as number) ?? undefined;
-  const allItems = pending.data ?? [];
+  const allItems = useMemo(() => pending.data ?? [], [pending.data]);
 
   // 每個單別的件數（固定分類用 _bucket 當 key）
   const counts = useMemo(() => {

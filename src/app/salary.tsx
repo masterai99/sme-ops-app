@@ -10,7 +10,6 @@ import { useAsync } from '@/lib/useAsync';
 // 薪資袋。進來先鎖，通過生物辨識/螢幕鎖才顯示 —— 取代 LIFF 的數字密碼。
 // 沒有鎖的手機給一條「仍要查看」的出路，否則那人永遠看不到自己的薪資。
 export default function SalaryScreen() {
-  const api = useApi();
   const [unlocked, setUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);

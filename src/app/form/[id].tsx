@@ -15,12 +15,12 @@ import {
   View,
 } from 'react-native';
 
-import { BackHeader, Loading, PillButton, SoftCard } from '@/components/kit';
+import { BackHeader, PillButton, SoftCard } from '@/components/kit';
 import { Attachment } from '@/lib/api';
 import { Field, FORM_DEFS, PROOF_REQUIRED_LEAVE } from '@/lib/formDefs';
 import { useApi } from '@/lib/identity';
 import { useLeaveBalances } from '@/lib/useLeaveBalances';
-import { C, dimOf, NAV_SPACE, Radii } from '@/lib/theme';
+import { C, dimOf, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 export default function FormScreen() {
@@ -92,7 +92,7 @@ export default function FormScreen() {
         if (insErr) { setError(insErr); return; }
         if (attachments.length && id && empId) {
           try { await api.uploadLeaveAttachments(empId, id, attachments); }
-          catch (e) { /* 附件失敗不擋單據已送出 */ }
+          catch { /* 附件失敗不擋單據已送出 */ }
         }
         ToastAndroid?.show?.('請假已送出，等待簽核', ToastAndroid.LONG);
         router.back();
@@ -263,7 +263,7 @@ function StoreField({ value, accent, empId, onChange }: { value?: string; accent
   const api = useApi();
   const q = useAsync(() => (empId ? api.clockStores(empId) : Promise.resolve([])), [empId]);
   if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>載入門市中…</Text></View>;
-  const options: [string, string][] = (q.data ?? []).map((s) => [String(s.name ?? ''), String(s.name ?? '')]).filter(([v]) => v);
+  const options: [string, string][] = (q.data ?? []).map((s): [string, string] => [String(s.name ?? ''), String(s.name ?? '')]).filter(([v]) => v);
   if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>沒有可選門市</Text></View>;
   return <SelectField options={options} value={value ?? options[0][0]} accent={accent} onChange={onChange} />;
 }
@@ -274,7 +274,7 @@ function LookupField({ lookup, value, accent, onChange }: { lookup: { rpc: strin
   if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>載入中…</Text></View>;
   const vk = lookup.valueKey ?? 'id';
   const lk = lookup.labelKey ?? 'name';
-  const options: [string, string][] = (q.data ?? []).map((r) => [String(r[vk] ?? ''), String(r[lk] ?? '')]).filter(([v]) => v);
+  const options: [string, string][] = (q.data ?? []).map((r): [string, string] => [String(r[vk] ?? ''), String(r[lk] ?? '')]).filter(([v]) => v);
   if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>沒有可選項目</Text></View>;
   return <SheetSelect options={options} value={value} accent={accent} onChange={onChange} />;
 }

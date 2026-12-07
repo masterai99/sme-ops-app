@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, ChainTimeline, EmptyState, InfoRow, Loading, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
 import { useApi } from '@/lib/identity';

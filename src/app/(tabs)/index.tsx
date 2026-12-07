@@ -47,7 +47,6 @@ export default function HomeScreen() {
   const today = useAsync(() => api.todayAttendance(), []);
   const subs = useAsync(() => api.mySubmissions(), []);
 
-  const inAt = hhmm(today.data?.clock_in);
   const outAt = hhmm(today.data?.clock_out);
   const clockStatus = today.data ? (outAt ? '已下班' : '已上班') : '尚未打卡';
   const clockColor = today.data ? (outAt ? C.green : C.accent) : C.orange;

@@ -10,7 +10,7 @@ import { useClock } from '@/lib/useClock';
 // 跟打卡頁共用 useClock() 同一套引擎（定位／範圍／送出都一致）。
 export default function QuickClock() {
   const router = useRouter();
-  const { today, hasStores, time, locState, nearest, isInRange, canPunch,
+  const { hasStores, time, locState, nearest, isInRange, canPunch,
     inAt, outAt, done, action, busy, outing, setOuting, punch } = useClock();
 
   const timeStr = time.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
