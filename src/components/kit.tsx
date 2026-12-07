@@ -12,10 +12,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { C, Gap, Radii } from '@/lib/theme';
+import { C, dimOf, Gap, Radii } from '@/lib/theme';
 
-// 共用元件 —— 沿用 Flutter kit.dart 的視覺語言：
-// 漸層軟卡、小標、藥丸鈕、狀態籤。
+// 共用元件 —— 對齊 LIFF 的視覺語言：深色卡、彩色狀態籤、青→藍漸層主鈕。
 
 export function SoftCard({
   children,
@@ -84,22 +83,36 @@ export function PillButton({
   busy?: boolean;
   disabled?: boolean;
 }) {
-  const bg = primary ? C.text : C.white;
   const fg = primary ? C.white : C.text;
+  const content = busy ? (
+    <ActivityIndicator color={fg} size="small" />
+  ) : (
+    <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
+  );
+  // 主鈕：LIFF 的 cyan→blue 漸層；次鈕：深色玻璃卡 + 邊框。
+  if (primary) {
+    return (
+      <Pressable
+        onPress={disabled || busy ? undefined : onPress}
+        style={({ pressed }) => [
+          { opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
+          expand && { alignSelf: 'stretch' },
+        ]}>
+        <LinearGradient colors={C.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.pill}>
+          {content}
+        </LinearGradient>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={disabled || busy ? undefined : onPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
+        { backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderStrong, opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
         expand && { alignSelf: 'stretch' },
-        !primary && { borderWidth: 1, borderColor: C.border },
       ]}>
-      {busy ? (
-        <ActivityIndicator color={fg} size="small" />
-      ) : (
-        <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
-      )}
+      {content}
     </Pressable>
   );
 }
@@ -215,25 +228,14 @@ export function ChainTimeline({ steps }: { steps: Step[] }) {
   );
 }
 
-function dim(color: string): string {
-  switch (color) {
-    case C.accent:
-      return C.accentDim;
-    case C.danger:
-      return C.dangerDim;
-    case C.warning:
-      return C.warningDim;
-    case C.info:
-      return C.infoDim;
-    default:
-      return C.surfaceAlt;
-  }
-}
+const dim = dimOf;
 
 const styles = StyleSheet.create({
   card: {
     borderRadius: Radii.xl,
     marginBottom: Gap.lg,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   eyebrow: {
     fontSize: 12.5,

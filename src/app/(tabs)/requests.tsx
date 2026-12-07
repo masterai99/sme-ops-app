@@ -42,7 +42,9 @@ export default function RequestsScreen() {
         {Object.entries(groups).map(([group, items]) => (
           <View key={group}>
             <SectionLabel>{group}</SectionLabel>
-            {items.map((f) => <Tile key={f.id} spec={f} />)}
+            <View style={styles.grid}>
+              {items.map((f) => <Tile key={f.id} spec={f} />)}
+            </View>
           </View>
         ))}
       </View>
@@ -50,27 +52,24 @@ export default function RequestsScreen() {
   );
 }
 
+// 緊湊方塊：一列三格、正方形，省空間、一頁看得到越多越好。
 function Tile({ spec }: { spec: FormSpec }) {
   const router = useRouter();
+  const accent = ACCENTS[spec.group] ?? C.accent;
   const open = () => {
-    if (spec.ready) router.push((spec.route ?? `/form/${spec.id}`) as any);
+    if (spec.ready) router.push((spec.route ?? `/form/${spec.id}`) as never);
     else ToastAndroid?.show?.(`「${spec.title}」還沒搬進 App，目前請先用 LINE 操作`, ToastAndroid.SHORT);
   };
   return (
-    <Pressable onPress={open} style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.85 : 1 }]}>
-      <View style={[styles.icon, { backgroundColor: dim(ACCENTS[spec.group]) }]}>
-        <Ionicons name={ICONS[spec.id] ?? 'document-outline'} size={21} color={ACCENTS[spec.group]} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{spec.title}</Text>
-        {spec.hint ? <Text style={styles.hint}>{spec.hint}</Text> : null}
-      </View>
-      {spec.ready ? (
-        <Ionicons name="chevron-forward" size={20} color={C.textMuted} />
-      ) : (
-        <View style={styles.soon}><Text style={styles.soonText}>施工中</Text></View>
-      )}
-    </Pressable>
+    <View style={styles.cell}>
+      <Pressable onPress={open} style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.85 : 1 }]}>
+        {!spec.ready ? <View style={styles.soon}><Text style={styles.soonText}>施工中</Text></View> : null}
+        <View style={[styles.icon, { backgroundColor: dim(accent) }]}>
+          <Ionicons name={ICONS[spec.id] ?? 'document-outline'} size={22} color={accent} />
+        </View>
+        <Text style={styles.title} numberOfLines={2}>{spec.title}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -78,18 +77,24 @@ function dim(c: string) {
   if (c === C.info) return C.infoDim;
   if (c === C.pink) return '#F6EAEE';
   if (c === C.purple) return '#EEEAF4';
-  return C.surfaceAlt;
+  return C.accentDim;
 }
 
 const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  cell: { width: '25%', padding: 4 },
   tile: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
+    aspectRatio: 1,
     backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
-    borderRadius: Radii.lg, padding: 15, marginBottom: 10,
+    borderRadius: Radii.md,
+    alignItems: 'center', justifyContent: 'center', gap: 7,
+    paddingHorizontal: 4,
   },
-  icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '700', color: C.text },
-  hint: { fontSize: 12.5, color: C.textMuted, marginTop: 3 },
-  soon: { backgroundColor: C.track, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  soonText: { fontSize: 10.5, fontWeight: '700', color: C.textMuted },
+  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 11.5, fontWeight: '700', color: C.text, textAlign: 'center', lineHeight: 15 },
+  soon: {
+    position: 'absolute', top: 5, right: 5,
+    backgroundColor: C.track, borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1.5,
+  },
+  soonText: { fontSize: 8.5, fontWeight: '700', color: C.textMuted },
 });

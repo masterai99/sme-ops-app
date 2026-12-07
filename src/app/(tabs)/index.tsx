@@ -1,45 +1,41 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  EmptyState,
-  Eyebrow,
-  Loading,
-  PillButton,
-  SectionLabel,
-  SoftCard,
-  StatusChip,
-} from '@/components/kit';
-import { Api, Row } from '@/lib/api';
+import { Loading } from '@/components/kit';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
+// 對齊 LIFF 首頁(sme-ops-liff/src/pages/Home.jsx)：漸層個人卡 + 出勤/待辦狀態列
+// + 主管功能(簽核中心)+ 彩色 emoji 功能格子。
+type Menu = { emoji: string; label: string; route: string; color: string };
+
+const MENUS: Menu[] = [
+  { emoji: '⏰', label: '打卡', route: '/clock', color: C.accent },
+  { emoji: '💰', label: '查薪水', route: '/salary', color: C.green },
+  { emoji: '📋', label: '請假', route: '/form/leave', color: C.blue },
+  { emoji: '📅', label: '我的班表', route: '/schedule', color: C.blue },
+  { emoji: '🗓️', label: '排休申請', route: '/off-request', color: C.accent },
+  { emoji: '🕐', label: '加班申請', route: '/form/overtime', color: C.orange },
+  { emoji: '🔧', label: '補打卡', route: '/form/correction', color: C.purple },
+  { emoji: '🏖️', label: '假期餘額', route: '/balances', color: C.green },
+  { emoji: '🛡️', label: '簽核狀態', route: '/submissions', color: C.purple },
+  { emoji: '🧾', label: '報帳', route: '/form/expense', color: C.yellow },
+  { emoji: '📁', label: '公司文件', route: '/documents', color: C.blue },
+  { emoji: '🎁', label: '我的福利', route: '/benefits', color: C.pink },
+];
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? '早安' : h < 18 ? '午安' : '晚安';
+}
 function hhmm(v: unknown): string | null {
   const s = String(v ?? '');
   if (!s || s === 'null') return null;
   return s.length >= 5 ? s.slice(0, 5) : s;
 }
-
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 11) return '早安';
-  if (h < 18) return '午安';
-  return '晚安';
-}
-
-// 首頁快捷：點一下直達最常用的頁，省得每次都進「更多」翻。
-const QUICK: { label: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
-  { label: '薪資袋', icon: 'wallet-outline', route: '/salary' },
-  { label: '我的班表', icon: 'calendar-outline', route: '/schedule' },
-  { label: '假期額度', icon: 'umbrella-outline', route: '/balances' },
-  { label: '出勤紀錄', icon: 'checkbox-outline', route: '/attendance' },
-  { label: '申請進度', icon: 'git-commit-outline', route: '/submissions' },
-  { label: '公司文件', icon: 'folder-open-outline', route: '/documents' },
-];
 
 export default function HomeScreen() {
   const api = useApi();
@@ -48,239 +44,170 @@ export default function HomeScreen() {
 
   const me = useAsync(() => api.me(), []);
   const today = useAsync(() => api.todayAttendance(), []);
-  const sched = useAsync(() => {
-    const now = new Date();
-    return api.scheduleMonth(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-  }, []);
-  const ent = useAsync(() => api.annualEntitlement(), []);
-  const balances = useAsync(() => api.leaveBalances(), []);
   const subs = useAsync(() => api.mySubmissions(), []);
 
-  const loading = me.loading;
-
-  const name = (me.data?.name as string) ?? '';
   const inAt = hhmm(today.data?.clock_in);
   const outAt = hhmm(today.data?.clock_out);
-  const done = !!inAt && !!outAt;
+  const clockStatus = today.data ? (outAt ? '已下班' : '已上班') : '尚未打卡';
+  const clockColor = today.data ? (outAt ? C.green : C.accent) : C.orange;
 
-  // 今天的班別
-  const todayShift = useMemo(() => {
-    const d = Api.workDay();
-    const row = (sched.data ?? []).find((r) => String(r.sched_date) === d);
-    const s = hhmm(row?.start_time);
-    const e = hhmm(row?.end_time);
-    return s && e ? `${s} – ${e}` : null;
-  }, [sched.data]);
-
-  // 特休剩餘：§38 額度 − leave_balances 的 annual used
-  const annualRemain = useMemo(() => {
-    if (!ent.data || ent.data.ok === false) return null;
-    const isPt = ent.data.is_pt === true;
-    const quota = Number(ent.data[isPt ? 'pt_hours' : 'ft_days'] ?? 0);
-    const annual = (balances.data ?? []).find((b) => String(b.leave_type) === 'annual');
-    const used = Number(annual?.used_days ?? 0);
-    return { value: (quota - used), unit: isPt ? '小時' : '天' };
-  }, [ent.data, balances.data]);
-
-  const recent = useMemo(() => (subs.data ?? []).slice(0, 3), [subs.data]);
-  const pendingCount = useMemo(
-    () => (subs.data ?? []).filter((r) => isOpen(String(r.status ?? ''))).length,
+  const openCount = useMemo(
+    () => (subs.data ?? []).filter((r) => {
+      const s = String(r.status ?? '');
+      return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中');
+    }).length,
     [subs.data],
   );
 
-  const reloadAll = () => {
-    me.reload();
-    today.reload();
-    sched.reload();
-    ent.reload();
-    balances.reload();
-    subs.reload();
-  };
+  const name = String(me.data?.name ?? '');
+  const avatar = me.data?.avatar_url || me.data?.avatar;
+  const dept = String(me.data?.dept ?? '');
+  const position = String(me.data?.position ?? '');
+  const dateStr = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
 
-  if (loading) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top + 40 }]}>
-        <Loading />
-      </View>
-    );
+  const reloadAll = () => { me.reload(); today.reload(); subs.reload(); };
+
+  if (me.loading) {
+    return <View style={[styles.screen, { paddingTop: insets.top + 60 }]}><Loading /></View>;
   }
 
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingBottom: NAV_SPACE }}
+      contentContainerStyle={{ paddingBottom: NAV_SPACE, paddingTop: insets.top + 10, paddingHorizontal: 16 }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={C.accent} />}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
-        {/* 問候 + 上班狀態 */}
-        <View style={styles.headerRow}>
+
+      {/* 個人卡 */}
+      <View style={styles.profile}>
+        <View style={styles.orb} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          {avatar ? (
+            <Image source={{ uri: String(avatar) }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Text style={styles.avatarInitial}>{name.charAt(0) || '?'}</Text>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.date}>{dateLabel()}</Text>
             <Text style={styles.greet}>{greeting()}，{name}</Text>
-          </View>
-          <View style={styles.statusPill}>
-            <View style={[styles.dot, { backgroundColor: inAt && !done ? C.accent : C.textMuted }]} />
-            <Text style={styles.statusText}>{inAt ? (done ? '已下班' : '上班中') : '未上班'}</Text>
+            <Text style={styles.sub}>{dept}{position ? ` · ${position}` : ''}</Text>
+            <Text style={styles.date}>{dateStr}</Text>
           </View>
         </View>
 
-        {/* 今日打卡卡 —— 點整張卡進打卡頁 */}
-        <SoftCard colors={C.greenCard} onPress={() => router.push('/clock')}>
-          <Eyebrow color={C.accent}>今日打卡{todayShift ? `　·　班表 ${todayShift}` : ''}</Eyebrow>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
-            <Text style={styles.clock}>{inAt ?? '—'}</Text>
-            <Text style={styles.clockSub}>
-              {inAt ? (done ? `下班 ${outAt}` : '已上班 · 尚未打下班卡') : '尚未打卡'}
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-            <View style={{ flex: 1 }}>
-              <PillButton label={inAt ? (done ? '今日完成' : '去打下班卡') : '去打卡'} expand onPress={() => router.push('/clock')} />
-            </View>
-          </View>
-        </SoftCard>
-
-        {/* 兩格小數據 */}
-        <View style={{ flexDirection: 'row', gap: 13, marginTop: 2 }}>
-          <Mini
-            label="今天班表"
-            value={todayShift ? todayShift.split(' – ')[0] : '休'}
-            sub={todayShift ? `至 ${todayShift.split(' – ')[1]}` : '沒有排班'}
-            onPress={() => router.push('/schedule')}
-          />
-          <Mini
-            label="特休剩餘"
-            value={annualRemain ? trim(annualRemain.value) : '—'}
-            sub={annualRemain ? annualRemain.unit : '尚無資料'}
-            onPress={() => router.push('/balances')}
+        {/* 快速狀態列 */}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          <StatusBox dot={clockColor} label="出勤" value={clockStatus} valueColor={clockColor} onPress={() => router.push('/clock')} />
+          <StatusBox
+            dot={openCount > 0 ? C.orange : C.green}
+            label="我的單"
+            value={openCount > 0 ? `${openCount} 件處理中` : '都處理好了'}
+            valueColor={openCount > 0 ? C.orange : C.green}
+            onPress={() => router.push('/submissions')}
           />
         </View>
+      </View>
 
-        {/* 快捷功能 */}
-        <SectionLabel>快捷</SectionLabel>
-        <View style={styles.quickWrap}>
-          {QUICK.map((q) => (
-            <Pressable key={q.route + q.label} style={styles.quickTile} onPress={() => router.push(q.route as never)}>
-              <View style={styles.quickIcon}>
-                <Ionicons name={q.icon} size={22} color={C.accent} />
-              </View>
-              <Text style={styles.quickLabel}>{q.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+      {/* 功能選單 */}
+      <View style={styles.menuHead}>
+        <Text style={styles.sectionTitle}>功能選單</Text>
+        <Text style={styles.menuCount}>{MENUS.length} 項功能</Text>
+      </View>
+      <View style={styles.grid}>
+        {MENUS.map((m) => <MenuTile key={m.route + m.label} item={m} />)}
+      </View>
 
-        {/* 最近申請 */}
-        {recent.length ? (
-          <>
-            <View style={styles.recentHead}>
-              <SectionLabel>最近申請{pendingCount ? ` · ${pendingCount} 件處理中` : ''}</SectionLabel>
-              <Pressable onPress={() => router.push('/submissions')} hitSlop={8}>
-                <Text style={styles.moreLink}>全部</Text>
-              </Pressable>
-            </View>
-            <SoftCard colors={C.plainCard}>
-              {recent.map((r, i) => (
-                <Pressable key={`${r._type}-${r.id}-${i}`} onPress={() => router.push('/submissions')}>
-                  <View style={styles.subRow}>
-                    <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={styles.subTitle} numberOfLines={1}>{String(r._label ?? '申請')}</Text>
-                      <Text style={styles.subWhen}>{whenLabel(r)}</Text>
-                    </View>
-                    <StatusChip label={statusText(r)} color={statusColor(String(r.status ?? ''))} />
-                  </View>
-                  {i < recent.length - 1 ? <View style={styles.divider} /> : null}
-                </Pressable>
-              ))}
-            </SoftCard>
-          </>
-        ) : null}
-
-        {me.error ? (
-          <EmptyState title="讀取失敗" hint={String(me.error)} />
-        ) : null}
+      {/* 品牌 */}
+      <View style={styles.brandFoot}>
+        <View style={styles.brandMark}><Text style={styles.brandMarkText}>S</Text></View>
+        <Text style={styles.brandText}>SME OPS</Text>
       </View>
     </ScrollView>
   );
 }
 
-function Mini({ label, value, sub, onPress }: { label: string; value: string; sub: string; onPress?: () => void }) {
+function StatusBox({ dot, label, value, valueColor, onPress }: { dot: string; label: string; value: string; valueColor: string; onPress?: () => void }) {
   return (
-    <View style={{ flex: 1 }}>
-      <SoftCard colors={C.plainCard} onPress={onPress}>
-        <Text style={styles.miniLabel}>{label}</Text>
-        <Text style={styles.miniValue}>{value}</Text>
-        <Text style={styles.miniSub}>{sub}</Text>
-      </SoftCard>
+    <Pressable style={styles.statusBox} onPress={onPress}>
+      <View style={[styles.statusDot, { backgroundColor: dot }]} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.statusLabel}>{label}</Text>
+        <Text style={[styles.statusValue, { color: valueColor }]} numberOfLines={1}>{value}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function MenuTile({ item, manager = false }: { item: Menu; manager?: boolean }) {
+  const router = useRouter();
+  return (
+    <View style={styles.cell}>
+      <Pressable
+        onPress={() => router.push(item.route as never)}
+        style={({ pressed }) => [styles.tile, manager && styles.tileManager, { opacity: pressed ? 0.8 : 1 }]}>
+        <View style={[styles.tileIcon, { backgroundColor: dimFor(item.color), borderColor: item.color + '40' }]}>
+          <Text style={{ fontSize: 23 }}>{item.emoji}</Text>
+        </View>
+        <Text style={styles.tileLabel}>{item.label}</Text>
+      </Pressable>
     </View>
   );
 }
 
-function isOpen(s: string): boolean {
-  return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中');
-}
-function statusText(r: Row): string {
-  const s = String(r.status ?? '').trim();
-  return s || '處理中';
-}
-function statusColor(s: string): string {
-  if (s.includes('核准') || s.includes('通過') || s.includes('完成')) return C.accent;
-  if (s.includes('退回') || s.includes('駁回')) return C.danger;
-  return C.warning;
-}
-function whenLabel(r: Row): string {
-  const t = r.created_at ?? r.start_date ?? r.date ?? r.effective_date;
-  const s = String(t ?? '');
-  if (s.length >= 10) return s.slice(5, 10).replace('-', '/');
-  return '';
-}
-
-function trim(v: number): string {
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
-}
-
-function dateLabel(): string {
-  const d = new Date();
-  const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${wk}`;
+function dimFor(c: string): string {
+  switch (c) {
+    case C.accent: return C.accentDim;
+    case C.blue: return C.blueDim;
+    case C.purple: return C.purpleDim;
+    case C.green: return C.greenDim;
+    case C.orange: return C.orangeDim;
+    case C.yellow: return C.yellowDim;
+    case C.pink: return C.pinkDim;
+    default: return C.accentDim;
+  }
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
-  date: { fontSize: 13, color: C.textMuted },
-  greet: { fontSize: 28, fontWeight: '700', color: C.text, letterSpacing: -0.5, marginTop: 4 },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginTop: 4,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { fontSize: 13, fontWeight: '600', color: C.text },
-  clock: { fontSize: 52, fontWeight: '800', color: C.text, letterSpacing: -2, lineHeight: 54 },
-  clockSub: { fontSize: 14, color: C.textSecondary, marginLeft: 12, marginBottom: 8, flex: 1 },
-  miniLabel: { fontSize: 12.5, fontWeight: '700', color: C.textMuted },
-  miniValue: { fontSize: 25, fontWeight: '700', color: C.text, letterSpacing: -0.8, marginTop: 12, lineHeight: 26 },
-  miniSub: { fontSize: 11.5, color: C.textMuted, marginTop: 5 },
 
-  quickWrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
-  quickTile: { width: '33.333%', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
-  quickIcon: {
-    width: 56, height: 56, borderRadius: 18,
-    backgroundColor: C.accentDim,
-    alignItems: 'center', justifyContent: 'center',
+  profile: {
+    borderRadius: 20, padding: 18, marginBottom: 20, overflow: 'hidden',
+    backgroundColor: 'rgba(8,145,178,0.06)',
+    borderWidth: 1, borderColor: 'rgba(8,145,178,0.18)',
   },
-  quickLabel: { fontSize: 12.5, color: C.textSecondary, marginTop: 8, fontWeight: '600' },
+  orb: { position: 'absolute', top: -30, right: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(8,145,178,0.06)' },
+  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2.5, borderColor: 'rgba(8,145,178,0.30)' },
+  avatarFallback: { backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { fontSize: 22, fontWeight: '800', color: C.accent },
+  greet: { fontSize: 18, fontWeight: '800', color: C.text },
+  sub: { fontSize: 12, color: C.textMuted, marginTop: 3 },
+  date: { fontSize: 11, color: C.textMuted, marginTop: 2 },
 
-  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  moreLink: { fontSize: 13, fontWeight: '600', color: C.accent },
-  subRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
-  subTitle: { fontSize: 15, fontWeight: '600', color: C.text },
-  subWhen: { fontSize: 12, color: C.textMuted, marginTop: 3 },
-  divider: { height: 1, backgroundColor: C.border },
+  statusBox: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+  },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusLabel: { fontSize: 10, color: C.textMuted, fontWeight: '600' },
+  statusValue: { fontSize: 13, fontWeight: '700', marginTop: 1 },
+
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 12 },
+  menuHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  menuCount: { fontSize: 11, color: C.textMuted },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginBottom: 8 },
+  cell: { width: '25%', padding: 5 },
+  tile: {
+    alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 6, borderRadius: 16,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+  },
+  tileManager: { borderColor: 'rgba(5,150,105,0.30)', borderWidth: 1.5 },
+  tileIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
+  tileLabel: { fontSize: 11, fontWeight: '700', color: C.text, textAlign: 'center', letterSpacing: 0.3 },
+
+  brandFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingTop: 20, borderTopWidth: 1, borderTopColor: C.border },
+  brandMark: { width: 22, height: 22, borderRadius: 7, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  brandMarkText: { fontSize: 10, fontWeight: '800', color: C.white },
+  brandText: { fontSize: 11, color: C.textMuted, fontWeight: '600' },
 });

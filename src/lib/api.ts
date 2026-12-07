@@ -113,6 +113,16 @@ export class Api {
     const { data } = await this.rpc('liff_get_my_comp_time_balance');
     return data && typeof data === 'object' ? data : null;
   }
+  /** 我的請假單（給餘額計算用：算已休/簽核中）。 */
+  async leaveRequests(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_leave_requests');
+    return rows(data);
+  }
+  /** 公司福利加給政策（給餘額計算用：法定 + 加給天數）。 */
+  async benefitPolicies(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_benefit_policies');
+    return rows(data);
+  }
 
   // ── 薪資 ────────────────────────────────────────────────────────────
   /** 薪資紀錄。回 { ok, records } 信封，不是裸陣列 —— 當陣列解會永遠空。 */
