@@ -279,21 +279,13 @@ function LookupField({ lookup, value, accent, onChange }: { lookup: { rpc: strin
   return <SheetSelect options={options} value={value} accent={accent} onChange={onChange} />;
 }
 
-// 附件 —— 從相簿選圖(Expo Go 內建支援),帶 base64 給 storage 上傳。
+// 附件 —— 開相機直接拍 或 從相簿選(都走系統原生),帶 base64 給 storage 上傳。
 function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent: string; onChange: (v: Attachment[]) => void }) {
   const list: Attachment[] = Array.isArray(value) ? value : [];
-  const pick = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { ToastAndroid?.show?.('需要相簿權限才能附檔', ToastAndroid.SHORT); return; }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      base64: true,
-      quality: 0.6,
-      allowsMultipleSelection: true,
-      selectionLimit: 5,
-    });
-    if (res.canceled) return;
-    const picked: Attachment[] = res.assets
+  const room = 5 - list.length;
+
+  const addAssets = (assets: ImagePicker.ImagePickerAsset[]) => {
+    const picked: Attachment[] = assets
       .filter((a) => a.base64)
       .map((a, i) => ({
         base64: a.base64 as string,
@@ -302,7 +294,29 @@ function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent
       }));
     onChange([...list, ...picked].slice(0, 5));
   };
+
+  // 開相機拍一張
+  const shoot = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) { ToastAndroid?.show?.('需要相機權限才能拍照', ToastAndroid.SHORT); return; }
+    const res = await ImagePicker.launchCameraAsync({ base64: true, quality: 0.6 });
+    if (!res.canceled) addAssets(res.assets);
+  };
+  // 從相簿選（可多張）
+  const pick = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { ToastAndroid?.show?.('需要相簿權限才能附檔', ToastAndroid.SHORT); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      base64: true,
+      quality: 0.6,
+      allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, room),
+    });
+    if (!res.canceled) addAssets(res.assets);
+  };
   const remove = (i: number) => onChange(list.filter((_, idx) => idx !== i));
+
   return (
     <View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -314,11 +328,17 @@ function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent
             </Pressable>
           </View>
         ))}
-        {list.length < 5 ? (
-          <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={pick}>
-            <Ionicons name="camera-outline" size={22} color={accent} />
-            <Text style={[styles.addAttachText, { color: accent }]}>加入</Text>
-          </Pressable>
+        {room > 0 ? (
+          <>
+            <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={shoot}>
+              <Ionicons name="camera" size={22} color={accent} />
+              <Text style={[styles.addAttachText, { color: accent }]}>拍照</Text>
+            </Pressable>
+            <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={pick}>
+              <Ionicons name="images-outline" size={20} color={accent} />
+              <Text style={[styles.addAttachText, { color: accent }]}>相簿</Text>
+            </Pressable>
+          </>
         ) : null}
       </View>
     </View>
