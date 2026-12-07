@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,12 +9,13 @@ import {
   Eyebrow,
   Loading,
   PillButton,
+  SectionLabel,
   SoftCard,
   StatusChip,
 } from '@/components/kit';
-import { Api } from '@/lib/api';
+import { Api, Row } from '@/lib/api';
 import { useApi } from '@/lib/identity';
-import { C, Gap, NAV_SPACE } from '@/lib/theme';
+import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 function hhmm(v: unknown): string | null {
@@ -29,6 +31,16 @@ function greeting(): string {
   return '晚安';
 }
 
+// 首頁快捷：點一下直達最常用的頁，省得每次都進「更多」翻。
+const QUICK: { label: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
+  { label: '薪資袋', icon: 'wallet-outline', route: '/salary' },
+  { label: '我的班表', icon: 'calendar-outline', route: '/schedule' },
+  { label: '假期額度', icon: 'umbrella-outline', route: '/balances' },
+  { label: '出勤紀錄', icon: 'checkbox-outline', route: '/attendance' },
+  { label: '申請進度', icon: 'git-commit-outline', route: '/submissions' },
+  { label: '公司文件', icon: 'folder-open-outline', route: '/documents' },
+];
+
 export default function HomeScreen() {
   const api = useApi();
   const router = useRouter();
@@ -42,6 +54,7 @@ export default function HomeScreen() {
   }, []);
   const ent = useAsync(() => api.annualEntitlement(), []);
   const balances = useAsync(() => api.leaveBalances(), []);
+  const subs = useAsync(() => api.mySubmissions(), []);
 
   const loading = me.loading;
 
@@ -69,12 +82,19 @@ export default function HomeScreen() {
     return { value: (quota - used), unit: isPt ? '小時' : '天' };
   }, [ent.data, balances.data]);
 
+  const recent = useMemo(() => (subs.data ?? []).slice(0, 3), [subs.data]);
+  const pendingCount = useMemo(
+    () => (subs.data ?? []).filter((r) => isOpen(String(r.status ?? ''))).length,
+    [subs.data],
+  );
+
   const reloadAll = () => {
     me.reload();
     today.reload();
     sched.reload();
     ent.reload();
     balances.reload();
+    subs.reload();
   };
 
   if (loading) {
@@ -103,8 +123,8 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 今日打卡卡 */}
-        <SoftCard colors={C.greenCard} onPress={() => {}}>
+        {/* 今日打卡卡 —— 點整張卡進打卡頁 */}
+        <SoftCard colors={C.greenCard} onPress={() => router.push('/clock')}>
           <Eyebrow color={C.accent}>今日打卡{todayShift ? `　·　班表 ${todayShift}` : ''}</Eyebrow>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
             <Text style={styles.clock}>{inAt ?? '—'}</Text>
@@ -114,9 +134,8 @@ export default function HomeScreen() {
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <View style={{ flex: 1 }}>
-              <PillButton label={inAt ? (done ? '今日完成' : '下班打卡') : '上班打卡'} expand onPress={() => {}} />
+              <PillButton label={inAt ? (done ? '今日完成' : '去打下班卡') : '去打卡'} expand onPress={() => router.push('/clock')} />
             </View>
-            <PillButton label="外出" primary={false} onPress={() => {}} />
           </View>
         </SoftCard>
 
@@ -136,6 +155,45 @@ export default function HomeScreen() {
           />
         </View>
 
+        {/* 快捷功能 */}
+        <SectionLabel>快捷</SectionLabel>
+        <View style={styles.quickWrap}>
+          {QUICK.map((q) => (
+            <Pressable key={q.route + q.label} style={styles.quickTile} onPress={() => router.push(q.route as never)}>
+              <View style={styles.quickIcon}>
+                <Ionicons name={q.icon} size={22} color={C.accent} />
+              </View>
+              <Text style={styles.quickLabel}>{q.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* 最近申請 */}
+        {recent.length ? (
+          <>
+            <View style={styles.recentHead}>
+              <SectionLabel>最近申請{pendingCount ? ` · ${pendingCount} 件處理中` : ''}</SectionLabel>
+              <Pressable onPress={() => router.push('/submissions')} hitSlop={8}>
+                <Text style={styles.moreLink}>全部</Text>
+              </Pressable>
+            </View>
+            <SoftCard colors={C.plainCard}>
+              {recent.map((r, i) => (
+                <Pressable key={`${r._type}-${r.id}-${i}`} onPress={() => router.push('/submissions')}>
+                  <View style={styles.subRow}>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={styles.subTitle} numberOfLines={1}>{String(r._label ?? '申請')}</Text>
+                      <Text style={styles.subWhen}>{whenLabel(r)}</Text>
+                    </View>
+                    <StatusChip label={statusText(r)} color={statusColor(String(r.status ?? ''))} />
+                  </View>
+                  {i < recent.length - 1 ? <View style={styles.divider} /> : null}
+                </Pressable>
+              ))}
+            </SoftCard>
+          </>
+        ) : null}
+
         {me.error ? (
           <EmptyState title="讀取失敗" hint={String(me.error)} />
         ) : null}
@@ -154,6 +212,25 @@ function Mini({ label, value, sub, onPress }: { label: string; value: string; su
       </SoftCard>
     </View>
   );
+}
+
+function isOpen(s: string): boolean {
+  return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中');
+}
+function statusText(r: Row): string {
+  const s = String(r.status ?? '').trim();
+  return s || '處理中';
+}
+function statusColor(s: string): string {
+  if (s.includes('核准') || s.includes('通過') || s.includes('完成')) return C.accent;
+  if (s.includes('退回') || s.includes('駁回')) return C.danger;
+  return C.warning;
+}
+function whenLabel(r: Row): string {
+  const t = r.created_at ?? r.start_date ?? r.date ?? r.effective_date;
+  const s = String(t ?? '');
+  if (s.length >= 10) return s.slice(5, 10).replace('-', '/');
+  return '';
 }
 
 function trim(v: number): string {
@@ -190,4 +267,20 @@ const styles = StyleSheet.create({
   miniLabel: { fontSize: 12.5, fontWeight: '700', color: C.textMuted },
   miniValue: { fontSize: 25, fontWeight: '700', color: C.text, letterSpacing: -0.8, marginTop: 12, lineHeight: 26 },
   miniSub: { fontSize: 11.5, color: C.textMuted, marginTop: 5 },
+
+  quickWrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  quickTile: { width: '33.333%', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
+  quickIcon: {
+    width: 56, height: 56, borderRadius: 18,
+    backgroundColor: C.accentDim,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  quickLabel: { fontSize: 12.5, color: C.textSecondary, marginTop: 8, fontWeight: '600' },
+
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  moreLink: { fontSize: 13, fontWeight: '600', color: C.accent },
+  subRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
+  subTitle: { fontSize: 15, fontWeight: '600', color: C.text },
+  subWhen: { fontSize: 12, color: C.textMuted, marginTop: 3 },
+  divider: { height: 1, backgroundColor: C.border },
 });

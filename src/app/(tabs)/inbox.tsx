@@ -14,6 +14,7 @@ export default function InboxScreen() {
   const api = useApi();
   const me = useAsync(() => api.me(), []);
   const pending = useAsync(() => api.listPending(), []);
+  const mine = useAsync(() => api.mySubmissions(), []);
   const router = useRouter();
 
   const [rejectFor, setRejectFor] = useState<Row | null>(null);
@@ -57,14 +58,13 @@ export default function InboxScreen() {
       <ScrollView
         style={{ flex: 1, backgroundColor: C.bg }}
         contentContainerStyle={{ paddingBottom: NAV_SPACE }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => { pending.reload(); mine.reload(); }} tintColor={C.accent} />}>
         <PageHeader eyebrow="待簽核、待確認都在這" title="通知" />
         <View style={{ paddingHorizontal: 18 }}>
           {pending.loading ? <Loading /> : list.length === 0 ? (
             <>
               <EmptyState title="沒有待你處理的事" hint="有人送單給你簽核時會出現在這裡" />
-              <View style={{ height: 8 }} />
-              <PillButton label="看我送出的單" primary={false} expand onPress={() => router.push('/submissions')} />
+              <RecentActivity items={mine.data ?? []} onOpen={() => router.push('/submissions')} />
             </>
           ) : (
             <>
@@ -106,6 +106,61 @@ export default function InboxScreen() {
       </Modal>
     </>
   );
+}
+
+// 沒有待處理時，別只擺一行空狀態 —— 把「我送出的單」最近幾筆的進度帶出來，
+// 這頁才有東西看。點任一筆進我的申請進度。
+function RecentActivity({ items, onOpen }: { items: Row[]; onOpen: () => void }) {
+  const recent = items.slice(0, 6);
+  if (!recent.length) {
+    return (
+      <>
+        <View style={{ height: 8 }} />
+        <PillButton label="看我送出的單" primary={false} expand onPress={onOpen} />
+      </>
+    );
+  }
+  const open = items.filter((r) => isOpen(String(r.status ?? ''))).length;
+  return (
+    <View style={{ marginTop: 6 }}>
+      <View style={styles.actHead}>
+        <SectionLabel>我送出的單{open ? ` · ${open} 件處理中` : ''}</SectionLabel>
+        <Pressable onPress={onOpen} hitSlop={8}><Text style={styles.actMore}>全部</Text></Pressable>
+      </View>
+      <SoftCard colors={C.plainCard}>
+        {recent.map((r, i) => (
+          <Pressable key={`${r._type}-${r.id}-${i}`} onPress={onOpen}>
+            <View style={styles.actRow}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.actTitle} numberOfLines={1}>{String(r._label ?? '申請')}</Text>
+                <Text style={styles.actWhen}>{whenLabel(r)}</Text>
+              </View>
+              <StatusChip label={statusText(r)} color={statusColor(String(r.status ?? ''))} />
+            </View>
+            {i < recent.length - 1 ? <View style={styles.actDivider} /> : null}
+          </Pressable>
+        ))}
+      </SoftCard>
+    </View>
+  );
+}
+
+function isOpen(s: string): boolean {
+  return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中');
+}
+function statusText(r: Row): string {
+  const s = String(r.status ?? '').trim();
+  return s || '處理中';
+}
+function statusColor(s: string): string {
+  if (s.includes('核准') || s.includes('通過') || s.includes('完成')) return C.accent;
+  if (s.includes('退回') || s.includes('駁回')) return C.danger;
+  return C.warning;
+}
+function whenLabel(r: Row): string {
+  const t = r.created_at ?? r.start_date ?? r.date ?? r.effective_date;
+  const s = String(t ?? '');
+  return s.length >= 10 ? s.slice(5, 10).replace('-', '/') : '';
 }
 
 function PendingCard({ item, busy, onApprove, onReject }: { item: Row; busy: boolean; onApprove: () => void; onReject: () => void }) {
@@ -165,4 +220,10 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 18, fontWeight: '700', color: C.text },
   sheetSub: { fontSize: 14, color: C.textSecondary, marginTop: 6 },
   input: { marginTop: 14, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, fontSize: 15, color: C.text, minHeight: 90, textAlignVertical: 'top' },
+  actHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actMore: { fontSize: 13, fontWeight: '600', color: C.accent },
+  actRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
+  actTitle: { fontSize: 15, fontWeight: '600', color: C.text },
+  actWhen: { fontSize: 12, color: C.textMuted, marginTop: 3 },
+  actDivider: { height: 1, backgroundColor: C.border },
 });
