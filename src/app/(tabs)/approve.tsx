@@ -10,7 +10,11 @@ import { useAsync } from '@/lib/useAsync';
 
 // 分類：照「單別」分（請假／加班／補打卡／出差／希望休／離職…），對齊 LIFF 簽核中心的分頁。
 // 分類列「一律顯示」（即使現在沒待簽的單也看得到結構）；件數>0 才顯示數字徽章。
-const CATS = Object.entries(Api.APPROVAL_BUCKETS).map(([bucket, cfg]) => ({ bucket, label: cfg.label }));
+const CATS = Object.entries(Api.APPROVAL_BUCKETS).map(([bucket, cfg]) => ({
+  bucket,
+  // chip 用短標籤，整排才排得下（資料層仍是原本的 label）
+  label: cfg.label.replace('換班（待我同意）', '換班·同意').replace('換班（待我核准）', '換班·核准'),
+}));
 
 // 簽核中心 —— 主管專屬(底部中央鈕進來)。待我簽核／待確認的單都在這，核准或退回。
 export default function ApproveScreen() {
@@ -71,13 +75,13 @@ export default function ApproveScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
         <PageHeader eyebrow="待我簽核、待確認的單都在這" title="簽核中心" />
 
-        {/* 分類列 —— 一律顯示（含沒件數的），讓分類結構一眼可見 */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catBar}>
+        {/* 分類列 —— 一律顯示、自動換行整排攤開（不用左右滑，免得漏看） */}
+        <View style={styles.catBar}>
           <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
           {CATS.map((c) => (
             <CatChip key={c.bucket} label={c.label} count={counts[c.bucket] || 0} on={cat === c.bucket} onPress={() => setCat(c.bucket)} />
           ))}
-        </ScrollView>
+        </View>
 
         <View style={{ paddingHorizontal: 18 }}>
           {pending.loading ? <Loading /> : allItems.length === 0 ? (
@@ -190,7 +194,7 @@ function waited(item: Row): string {
 }
 
 const styles = StyleSheet.create({
-  catBar: { paddingHorizontal: 18, paddingVertical: 8, gap: 8, flexDirection: 'row' },
+  catBar: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 10, gap: 8, flexDirection: 'row', flexWrap: 'wrap' },
   catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
   catChipOn: { backgroundColor: C.accent, borderColor: C.accent },
   catChipZero: { opacity: 0.6 },
