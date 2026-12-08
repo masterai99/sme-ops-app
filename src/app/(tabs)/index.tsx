@@ -10,6 +10,7 @@ import {
   PillButton,
   SoftCard,
 } from '@/components/kit';
+import { LangIconButton } from '@/components/lang-picker';
 import { useI18n } from '@/i18n';
 import { Api } from '@/lib/api';
 import { useApi } from '@/lib/identity';
@@ -100,14 +101,16 @@ export default function HomeScreen() {
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
         {/* 問候 + 上班狀態 */}
         <View style={styles.headerRow}>
+          {/* 右上角留給語言鈕，上班狀態移到問候語下方 */}
           <View style={{ flex: 1 }}>
             <Text style={styles.date}>{`${monthDayLabel(now.getMonth() + 1, now.getDate())}　${weekdayLong(now.getDay())}`}</Text>
             <Text style={styles.greet}>{name ? t(greeting()[1], { name }) : t(greeting()[0])}</Text>
+            <View style={[styles.statusPill, { alignSelf: 'flex-start', marginTop: 10 }]}>
+              <View style={[styles.dot, { backgroundColor: inAt && !done ? C.accent : C.textMuted }]} />
+              <Text style={styles.statusText}>{t(inAt ? (done ? '已下班' : '上班中') : '尚未上班')}</Text>
+            </View>
           </View>
-          <View style={styles.statusPill}>
-            <View style={[styles.dot, { backgroundColor: inAt && !done ? C.accent : C.textMuted }]} />
-            <Text style={styles.statusText}>{t(inAt ? (done ? '已下班' : '上班中') : '尚未上班')}</Text>
-          </View>
+          <LangIconButton />
         </View>
 
         {/* 今日打卡卡 */}
@@ -173,7 +176,7 @@ function trim(v: number): string {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 },
   date: { fontSize: 13, color: C.textMuted },
   greet: { fontSize: 28, fontWeight: '700', color: C.text, letterSpacing: -0.5, marginTop: 4 },
   statusPill: {

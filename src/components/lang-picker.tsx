@@ -28,6 +28,25 @@ export function LangButton() {
   );
 }
 
+/** 頁首右上角的圓形翻譯鈕：只有圖示，點了開同一個語言選單。 */
+export function LangIconButton() {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={t('選擇語言')}
+        style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.85 : 1 }]}>
+        <Ionicons name="language-outline" size={20} color={C.text} />
+      </Pressable>
+      <LangSheet visible={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 function LangSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { lang, setLang } = useLang();
@@ -75,6 +94,16 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   buttonText: { fontSize: 14, fontWeight: '600', color: C.text },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(23,21,15,0.35)' },
   sheet: {
     marginHorizontal: 12,

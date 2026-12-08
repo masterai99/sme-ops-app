@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LangIconButton } from '@/components/lang-picker';
 import { useI18n } from '@/i18n';
 import { C, Gap, Radii } from '@/lib/theme';
 
@@ -161,13 +162,24 @@ export function BackHeader({ title, right }: { title: string; right?: React.Reac
   );
 }
 
-/** 大標頁首（分頁頁用，無返回鍵）。 */
+/** 大標頁首（分頁頁用，無返回鍵）。右上角固定放語言鈕。 */
 export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, marginBottom: 6 }}>
-      {eyebrow ? <Text style={{ fontSize: 13, color: C.textMuted }}>{eyebrow}</Text> : null}
-      <Text style={styles.pageTitle}>{title}</Text>
+    <View
+      style={{
+        paddingTop: insets.top + 8,
+        paddingHorizontal: 18,
+        marginBottom: 6,
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 12,
+      }}>
+      <View style={{ flex: 1 }}>
+        {eyebrow ? <Text style={{ fontSize: 13, color: C.textMuted }}>{eyebrow}</Text> : null}
+        <Text style={styles.pageTitle}>{title}</Text>
+      </View>
+      <LangIconButton />
     </View>
   );
 }
