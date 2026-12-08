@@ -18,7 +18,10 @@ export default function EmployeesScreen() {
   const sections = useMemo(() => {
     const list = (q.data ?? []).filter((e) => {
       if (!kw.trim()) return true;
-      const s = `${e.name ?? ''}${e.name_en ?? ''}${e.position ?? ''}${e.dept ?? ''}${e.store ?? ''}`;
+      // 職稱、部門用原文和譯文都搜得到 —— 切到英文時打 "manager" 也找得到店長
+      const pos = String(e.position ?? '');
+      const dept = String(e.dept ?? '');
+      const s = `${e.name ?? ''} ${e.name_en ?? ''} ${pos} ${t(pos)} ${dept} ${t(dept)} ${e.store ?? ''}`;
       return s.toLowerCase().includes(kw.trim().toLowerCase());
     });
     const byStore: Record<string, any[]> = {};
@@ -30,7 +33,7 @@ export default function EmployeesScreen() {
     return Object.entries(byStore)
       .sort((a, b) => Number(a[0] === '') - Number(b[0] === '') || a[0].localeCompare(b[0]))
       .map(([title, data]) => ({ title, data }));
-  }, [q.data, kw]);
+  }, [q.data, kw, t]);
 
   const total = (q.data ?? []).length;
 
@@ -71,6 +74,9 @@ export default function EmployeesScreen() {
 }
 
 function Row({ e }: { e: Record<string, any> }) {
+  const t = useT();
+  // 職稱、部門是後端的中文值，譯文在 strings/expo-data.ts；查不到就原樣顯示
+  const meta = [e.position, e.dept].filter(Boolean).map((v) => t(String(v)));
   return (
     <View style={styles.row}>
       <View style={styles.avatar}>
@@ -78,7 +84,7 @@ function Row({ e }: { e: Record<string, any> }) {
       </View>
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text style={styles.name}>{String(e.name ?? '')}{e.name_en ? `　${e.name_en}` : ''}</Text>
-        <Text style={styles.meta}>{[e.position, e.dept].filter(Boolean).join('　·　') || '—'}</Text>
+        <Text style={styles.meta}>{meta.join('　·　') || '—'}</Text>
       </View>
     </View>
   );

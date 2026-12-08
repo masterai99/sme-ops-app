@@ -4,6 +4,7 @@ import { approvalsStrings } from './approvals';
 import { clockStrings } from './clock';
 import { commonStrings } from './common';
 import { expoClockStrings } from './expo-clock';
+import { expoDataStrings } from './expo-data';
 import { expoMeStrings } from './expo-me';
 import { expoRequestsStrings } from './expo-requests';
 import { expoTeamStrings } from './expo-team';
@@ -32,6 +33,7 @@ export const stringTables: Record<string, StringTable> = {
   'expo-requests': expoRequestsStrings,
   'expo-team': expoTeamStrings,
   'expo-me': expoMeStrings,
+  'expo-data': expoDataStrings,
   common: commonStrings,
 };
 
