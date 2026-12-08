@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 // 教育訓練。課程清單可自助報名；我的課程看進度與成績。
 export default function TrainingScreen() {
+  const t = useT();
   const api = useApi();
   const [tab, setTab] = useState<'courses' | 'mine'>('courses');
   const courses = useAsync(() => api.trainingCourses(), []);
@@ -16,15 +18,15 @@ export default function TrainingScreen() {
 
   const enroll = (c: Record<string, any>) => {
     const id = Number(c.id);
-    Alert.alert('報名這門課？', String(c.title ?? ''), [
-      { text: '取消', style: 'cancel' },
+    Alert.alert(t('報名這門課？'), String(c.title ?? ''), [
+      { text: t('取消'), style: 'cancel' },
       {
-        text: '報名',
+        text: t('報名'),
         onPress: async () => {
           setBusyId(id);
           const err = await api.enrollCourse(id);
           setBusyId(null);
-          if (err) Alert.alert('報名失敗', err);
+          if (err) Alert.alert(t('報名失敗'), t(err));
           else { courses.reload(); mine.reload(); }
         },
       },
@@ -35,16 +37,16 @@ export default function TrainingScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="教育訓練" />
+      <BackHeader title={t('教育訓練')} />
       <View style={{ paddingHorizontal: 18 }}>
         <View style={styles.tabs}>
-          <TabBtn label="可報名課程" on={tab === 'courses'} onPress={() => setTab('courses')} />
-          <TabBtn label="我的課程" on={tab === 'mine'} onPress={() => setTab('mine')} />
+          <TabBtn label={t('可報名課程')} on={tab === 'courses'} onPress={() => setTab('courses')} />
+          <TabBtn label={t('我的課程')} on={tab === 'mine'} onPress={() => setTab('mine')} />
         </View>
 
         {tab === 'courses' ? (
           courses.loading ? <Loading /> : (courses.data ?? []).length === 0 ? (
-            <EmptyState title="目前沒有開放的課程" hint="有新課程時會出現在這裡" />
+            <EmptyState title={t('目前沒有開放的課程')} hint={t('有新課程時會出現在這裡')} />
           ) : (
             (courses.data ?? []).map((c) => <CourseCard key={String(c.id)} c={c} busy={busyId === Number(c.id)} onEnroll={() => enroll(c)} />)
           )
@@ -53,13 +55,13 @@ export default function TrainingScreen() {
             <>
               {num(summary.total) > 0 ? (
                 <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
-                  <Stat label="進行中" value={String(num(summary.in_progress))} />
-                  <Stat label="已完成" value={String(num(summary.completed))} />
-                  <Stat label="總時數" value={trim(num(summary.total_hours))} />
+                  <Stat label={t('進行中')} value={String(num(summary.in_progress))} />
+                  <Stat label={t('已完成')} value={String(num(summary.completed))} />
+                  <Stat label={t('總時數')} value={trim(num(summary.total_hours))} />
                 </View>
               ) : null}
               {(mine.data?.enrollments ?? []).length === 0 ? (
-                <EmptyState title="還沒有報名任何課程" hint="到「可報名課程」選一門開始" />
+                <EmptyState title={t('還沒有報名任何課程')} hint={t('到「可報名課程」選一門開始')} />
               ) : (
                 (mine.data?.enrollments ?? []).map((e) => <EnrollCard key={String(e.id)} e={e} />)
               )}
@@ -72,39 +74,48 @@ export default function TrainingScreen() {
 }
 
 function CourseCard({ c, busy, onEnroll }: { c: Record<string, any>; busy: boolean; onEnroll: () => void }) {
+  const t = useT();
   const enrolled = c.i_enrolled === true || c.my_status;
   return (
     <SoftCard colors={C.plainCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {c.category ? <StatusChip label={String(c.category)} color={C.info} /> : null}
+        {c.category ? <StatusChip label={t(String(c.category))} color={C.info} /> : null}
         <View style={{ flex: 1 }} />
-        {c.is_required ? <StatusChip label="必修" color={C.danger} /> : null}
+        {c.is_required ? <StatusChip label={t('必修')} color={C.danger} /> : null}
       </View>
       <Text style={styles.title}>{String(c.title ?? '')}</Text>
       {c.description ? <Text style={styles.desc}>{String(c.description)}</Text> : null}
       <Text style={styles.meta}>
-        {[c.instructor, (c.duration_hours ?? c.estimated_hours) ? `${c.duration_hours ?? c.estimated_hours} 小時` : null,
-          c.enrolled_count != null ? `已報名 ${c.enrolled_count}${c.max_enrollment ? `/${c.max_enrollment}` : ''}` : null]
+        {[c.instructor, (c.duration_hours ?? c.estimated_hours) ? t('{n} 小時', { n: c.duration_hours ?? c.estimated_hours }) : null,
+          c.enrolled_count != null
+            ? t('已報名 {count}', { count: `${c.enrolled_count}${c.max_enrollment ? `/${c.max_enrollment}` : ''}` })
+            : null]
           .filter(Boolean).join('　·　')}
       </Text>
       <View style={{ marginTop: 14 }}>
-        {enrolled ? <StatusChip label="已報名" color={C.accent} /> : <PillButton label="報名" expand busy={busy} onPress={onEnroll} />}
+        {enrolled ? <StatusChip label={t('已報名')} color={C.accent} /> : <PillButton label={t('報名')} expand busy={busy} onPress={onEnroll} />}
       </View>
     </SoftCard>
   );
 }
 
 function EnrollCard({ e }: { e: Record<string, any> }) {
+  const t = useT();
   const status = String(e.status ?? '');
   return (
     <SoftCard colors={C.plainCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={styles.title}>{String(e.course_title ?? '')}</Text>
+        <Text style={[styles.title, { flexShrink: 1, marginRight: 8 }]}>{String(e.course_title ?? '')}</Text>
         <View style={{ flex: 1 }} />
-        <StatusChip label={statusLabel(status)} color={statusColor(status)} />
+        <StatusChip label={t(statusLabel(status))} color={statusColor(status)} />
       </View>
       <Text style={styles.meta}>
-        {[e.category, e.instructor, e.score != null ? `成績 ${e.score}` : null, e.completed_at ? `完成 ${String(e.completed_at).slice(0, 10)}` : null]
+        {[
+          e.category ? t(String(e.category)) : null,
+          e.instructor,
+          e.score != null ? t('成績 {score}', { score: e.score }) : null,
+          e.completed_at ? t('完成 {date}', { date: String(e.completed_at).slice(0, 10) }) : null,
+        ]
           .filter(Boolean).join('　·　')}
       </Text>
     </SoftCard>
@@ -130,6 +141,7 @@ function TabBtn({ label, on, onPress }: { label: string; on: boolean; onPress: (
   );
 }
 
+// 回傳中文（譯文表的鍵），顯示時再過 t()
 function statusLabel(s: string): string {
   if (s === 'completed') return '已完成';
   if (s === 'in_progress') return '進行中';

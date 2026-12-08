@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, ChainTimeline, EmptyState, InfoRow, Loading, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
+import { useI18n, useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -11,25 +12,27 @@ import { useAsync } from '@/lib/useAsync';
 export default function SubmissionsScreen() {
   const api = useApi();
   const q = useAsync(() => api.mySubmissions(), []);
+  const t = useT();
 
   const list = q.data ?? [];
   const isOpen = (r: Record<string, any>) => {
     const s = String(r.status ?? '');
-    return s.includes('待') || s.includes('簽核中') || s.includes('申請中');
+    // 後端狀態是中文，比對用原文
+    return s.includes('待') || s.includes('簽核中') || s.includes('申請中'); // i18n-ok
   };
   const pending = list.filter(isOpen);
   const closed = list.filter((r) => !isOpen(r));
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="我的申請進度" />
+      <BackHeader title={t('我的申請進度')} />
       <View style={{ paddingHorizontal: 18 }}>
         {q.loading ? <Loading /> : list.length === 0 ? (
-          <EmptyState title="還沒有送出任何單" hint="從「＋申請」送出後會出現在這裡" />
+          <EmptyState title={t('還沒有送出任何單')} hint={t('從「＋申請」送出後會出現在這裡')} />
         ) : (
           <>
-            {pending.length ? <><SectionLabel>處理中</SectionLabel>{pending.map((r, i) => <Card key={`p${i}`} r={r} />)}</> : null}
-            {closed.length ? <><SectionLabel>已結案</SectionLabel>{closed.map((r, i) => <Card key={`c${i}`} r={r} />)}</> : null}
+            {pending.length ? <><SectionLabel>{t('處理中')}</SectionLabel>{pending.map((r, i) => <Card key={`p${i}`} r={r} />)}</> : null}
+            {closed.length ? <><SectionLabel>{t('已結案')}</SectionLabel>{closed.map((r, i) => <Card key={`c${i}`} r={r} />)}</> : null}
           </>
         )}
       </View>
@@ -39,9 +42,10 @@ export default function SubmissionsScreen() {
 
 function Card({ r }: { r: Record<string, any> }) {
   const api = useApi();
+  const { t, tOr } = useI18n();
   const [open, setOpen] = useState(false);
   const status = String(r.status ?? '');
-  const label = String(r._label ?? '申請');
+  const label = tOr(r._label, t('申請'));
   const id = r.id != null ? Number(r.id) : undefined;
   const chainType = r._type as string | undefined;
   const canExpand = chainType && id != null;
@@ -59,8 +63,8 @@ function Card({ r }: { r: Record<string, any> }) {
           <Text style={styles.when}>{when(r)}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <StatusChip label={status || '處理中'} color={statusColor(status)} />
-          {canExpand ? <Text style={styles.look}>{open ? '收合' : '看簽核進度'}</Text> : null}
+          <StatusChip label={tOr(status, t('處理中'))} color={statusColor(status)} />
+          {canExpand ? <Text style={styles.look}>{open ? t('收合') : t('看簽核進度')}</Text> : null}
         </View>
       </View>
       {open && canExpand ? (
@@ -69,12 +73,14 @@ function Card({ r }: { r: Record<string, any> }) {
           <View style={{ height: 14 }} />
 
           {/* 申請人自己填的事由 */}
-          {reasonText(r) ? <InfoRow label="事由" value={reasonText(r)!} /> : null}
+          {reasonText(r) ? <InfoRow label={t('事由')} value={reasonText(r)!} /> : null}
 
           {/* 駁回理由（存在單據上，與有沒有簽核鏈無關）—— 這才是被退回時最想看的 */}
           {rejectReason(r) ? (
             <View style={styles.rejectBox}>
-              <Text style={styles.rejectLabel}>退回原因{processedBy(r) ? `（${processedBy(r)}）` : ''}</Text>
+              <Text style={styles.rejectLabel}>
+                {processedBy(r) ? t('退回原因（{who}）', { who: processedBy(r) }) : t('退回原因')}
+              </Text>
               <Text style={styles.rejectText}>{rejectReason(r)}</Text>
             </View>
           ) : null}
@@ -84,9 +90,9 @@ function Card({ r }: { r: Record<string, any> }) {
           {chain.loading ? <Loading /> : (chain.data ?? []).length > 0 ? (
             <ChainTimeline steps={chain.data ?? []} />
           ) : processedBy(r) ? (
-            <InfoRow label={status.includes('核准') || status.includes('通過') ? '核准人' : '處理人'} value={processedBy(r)!} />
+            <InfoRow label={isApproved(status) ? t('核准人') : t('處理人')} value={processedBy(r)!} />
           ) : (
-            <Text style={{ fontSize: 13, color: C.textMuted }}>這張單沒有逐關簽核紀錄</Text>
+            <Text style={{ fontSize: 13, color: C.textMuted }}>{t('這張單沒有簽核鏈紀錄')}</Text>
           )}
         </View>
       ) : null}
@@ -116,9 +122,13 @@ function processedBy(r: Record<string, any>): string | null {
   const v = String(r.approved_by ?? '').trim();
   return v && v !== 'null' ? v : null;
 }
+// 後端狀態是中文，比對用原文
+function isApproved(s: string): boolean {
+  return s.includes('核准') || s.includes('通過'); // i18n-ok
+}
 function statusColor(s: string): string {
-  if (s.includes('核准') || s.includes('通過')) return C.accent;
-  if (s.includes('退回') || s.includes('駁回')) return C.danger;
+  if (isApproved(s)) return C.accent;
+  if (s.includes('退回') || s.includes('駁回')) return C.danger; // i18n-ok
   return C.warning;
 }
 

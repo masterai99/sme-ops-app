@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading, PillButton, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, dimOf, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -13,6 +14,7 @@ export default function SwapScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const api = useApi();
   const router = useRouter();
+  const t = useT();
   const candidates = useAsync(() => (date ? api.swapCandidates(date) : Promise.resolve([])), [date]);
 
   const [target, setTarget] = useState<number | null>(null);
@@ -24,30 +26,32 @@ export default function SwapScreen() {
     setBusy(true);
     const err = await api.requestShiftSwap(target, date, reason.trim() || null);
     setBusy(false);
-    if (err) Alert.alert('送出失敗', err);
+    if (err) Alert.alert(t('送出失敗'), t(err));
     else {
-      const name = (candidates.data ?? []).find((c) => Number(c.emp_id) === target)?.name ?? '對方';
-      Alert.alert('換班申請已送出', `等 ${name} 回覆，同意後再送主管核准`);
+      const name = (candidates.data ?? []).find((c) => Number(c.emp_id) === target)?.name ?? t('對方');
+      Alert.alert(t('換班申請已送出'), t('等 {name} 回覆，同意後再送主管核准', { name: String(name) }));
       router.back();
     }
   };
 
   const list = candidates.data ?? [];
+  // 日期要粗體，所以把譯文從 {date} 切開
+  const [notePre, notePost = ''] = t('要換出去的是 {date} 這天的班。').split('{date}');
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BackHeader title="申請換班" />
+      <BackHeader title={t('申請換班')} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: NAV_SPACE }}>
         <View style={[styles.note, { backgroundColor: dimOf(C.purple) }]}>
           <Text style={[styles.noteText, { color: C.purple }]}>
-            要換出去的是 <Text style={{ fontWeight: '800' }}>{date}</Text> 這天的班。
-            挑一位同門市、當天也有班的同事，對方同意後再送主管核准。
+            {notePre}<Text style={{ fontWeight: '800' }}>{date}</Text>{notePost}{' '}
+            {t('挑一位同門市、當天也有班的同事，對方同意後再送主管核准。')}
           </Text>
         </View>
 
-        <Text style={styles.label}>換給誰</Text>
+        <Text style={styles.label}>{t('換給誰')}</Text>
         {candidates.loading ? <Loading /> : list.length === 0 ? (
-          <EmptyState title="這天沒有可換的同事" hint="同門市且當天也有班的人才能互換" />
+          <EmptyState title={t('這天沒有可換的同事')} hint={t('同門市且當天也有班的人才能互換')} />
         ) : (
           list.map((c, i) => {
             // 候選人的 id 欄位是 emp_id、班別是 shift（實測，不是 id/shift_label）
@@ -64,7 +68,7 @@ export default function SwapScreen() {
                     </View>
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={styles.name}>{String(c.name ?? '')}</Text>
-                      {c.shift ? <Text style={styles.sub}>當天班別：{String(c.shift)}</Text> : null}
+                      {c.shift ? <Text style={styles.sub}>{t('當天班別：{shift}', { shift: String(c.shift) })}</Text> : null}
                     </View>
                     {on ? <Text style={{ color: C.accent, fontWeight: '700' }}>✓</Text> : null}
                   </View>
@@ -76,16 +80,16 @@ export default function SwapScreen() {
 
         {list.length ? (
           <>
-            <Text style={[styles.label, { marginTop: 10 }]}>原因（選填）</Text>
+            <Text style={[styles.label, { marginTop: 10 }]}>{t('原因（選填）')}</Text>
             <TextInput
               value={reason}
               onChangeText={setReason}
-              placeholder="例：家裡臨時有事"
+              placeholder={t('例：家裡臨時有事')}
               placeholderTextColor={C.textMuted}
               style={styles.input}
             />
             <View style={{ height: 18 }} />
-            <PillButton label="送出換班申請" expand busy={busy} disabled={target == null} onPress={submit} />
+            <PillButton label={t('送出換班申請')} expand busy={busy} disabled={target == null} onPress={submit} />
           </>
         ) : null}
       </ScrollView>

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 
 import { PageHeader, SectionLabel } from '@/components/kit';
+import { useT } from '@/i18n';
 import { FORM_CATALOG, FormSpec } from '@/lib/formDefs';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
@@ -20,11 +21,13 @@ const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   transfer: 'git-branch-outline',
   headcount: 'person-add-outline',
 };
+// 鍵是 FORM_CATALOG 的 group（中文原文，不翻）
 const ACCENTS: Record<string, string> = {
-  出勤: C.info, 排班: C.purple, 人事: C.pink,
+  '出勤': C.info, '排班': C.purple, '人事': C.pink,
 };
 
 export default function RequestsScreen() {
+  const t = useT();
   const api = useApi();
   const perms = useAsync(() => api.permissions(['nav.hr']), []);
   const has = (code?: string) => !code || (perms.data?.has(code) ?? false);
@@ -37,11 +40,11 @@ export default function RequestsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <PageHeader eyebrow="只顯示你有權限送的單" title="送出申請" />
+      <PageHeader eyebrow={t('只顯示你有權限送的單')} title={t('送出申請')} />
       <View style={{ paddingHorizontal: 18 }}>
         {Object.entries(groups).map(([group, items]) => (
           <View key={group}>
-            <SectionLabel>{group}</SectionLabel>
+            <SectionLabel>{t(group)}</SectionLabel>
             {items.map((f) => <Tile key={f.id} spec={f} />)}
           </View>
         ))}
@@ -51,10 +54,11 @@ export default function RequestsScreen() {
 }
 
 function Tile({ spec }: { spec: FormSpec }) {
+  const t = useT();
   const router = useRouter();
   const open = () => {
     if (spec.ready) router.push((spec.route ?? `/form/${spec.id}`) as any);
-    else ToastAndroid?.show?.(`「${spec.title}」還沒搬進 App，目前請先用 LINE 操作`, ToastAndroid.SHORT);
+    else ToastAndroid?.show?.(t('「{title}」還沒搬進 App，目前請先用 LINE 操作', { title: t(spec.title) }), ToastAndroid.SHORT);
   };
   return (
     <Pressable onPress={open} style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.85 : 1 }]}>
@@ -62,13 +66,13 @@ function Tile({ spec }: { spec: FormSpec }) {
         <Ionicons name={ICONS[spec.id] ?? 'document-outline'} size={21} color={ACCENTS[spec.group]} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{spec.title}</Text>
-        {spec.hint ? <Text style={styles.hint}>{spec.hint}</Text> : null}
+        <Text style={styles.title}>{t(spec.title)}</Text>
+        {spec.hint ? <Text style={styles.hint}>{t(spec.hint)}</Text> : null}
       </View>
       {spec.ready ? (
         <Ionicons name="chevron-forward" size={20} color={C.textMuted} />
       ) : (
-        <View style={styles.soon}><Text style={styles.soonText}>施工中</Text></View>
+        <View style={styles.soon}><Text style={styles.soonText}>{t('施工中')}</Text></View>
       )}
     </Pressable>
   );

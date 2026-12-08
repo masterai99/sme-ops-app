@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useT } from '@/i18n';
 import { C, Radii } from '@/lib/theme';
 
 // 底部導覽 —— 浮起的黑色膠囊 + 中央凸起的「＋申請」。
@@ -30,6 +31,7 @@ const PATHS: Record<string, string> = {
 };
 
 export function FloatingTabBar({ state }: BottomTabBarProps) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const current = state.routes[state.index].name;
@@ -62,7 +64,7 @@ export function FloatingTabBar({ state }: BottomTabBarProps) {
                 color={on ? C.white : '#8C887C'}
               />
               <Text style={[styles.label, { color: on ? C.white : '#8C887C', fontWeight: on ? '700' : '500' }]}>
-                {item.label}
+                {t(item.label)}
               </Text>
             </Pressable>
           );
@@ -72,6 +74,7 @@ export function FloatingTabBar({ state }: BottomTabBarProps) {
       {/* 中央凸起的＋申請 */}
       <Pressable
         style={[styles.addWrap, { bottom: Math.max(insets.bottom, 10) + 22 }]}
+        accessibilityLabel={t('申請')}
         onPress={() => go('requests')}>
         <View style={styles.add}>
           <Ionicons name="add" size={30} color={C.accent} />

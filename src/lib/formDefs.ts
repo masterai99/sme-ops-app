@@ -2,6 +2,10 @@ import { C } from './theme';
 
 // 表單定義寫成資料，畫面只有一份引擎 —— 新增一種單是加一筆設定，
 // 不是寫一個新畫面。15 張單版面本來就一樣，各寫一次只會讓人每張重學。
+//
+// 多語系：這裡的 title/label/hint/note/suffix 與選項的「顯示」都寫中文，
+// 畫面渲染時才過 t()。選項的「值」（[值, 顯示] 的第一個）會送進後端，
+// 永遠保持中文 —— 不要翻。
 
 export type FieldKind = 'date' | 'time' | 'select' | 'number' | 'text' | 'store' | 'lookup';
 

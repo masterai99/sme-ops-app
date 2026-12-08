@@ -12,10 +12,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useI18n } from '@/i18n';
 import { C, Gap, Radii } from '@/lib/theme';
 
 // 共用元件 —— 沿用 Flutter kit.dart 的視覺語言：
 // 漸層軟卡、小標、藥丸鈕、狀態籤。
+//
+// 文字一律由呼叫端翻好再傳進來（title、label…）；只有元件自己產生的
+// 文字（簽核鏈的狀態、關卡名）在這裡翻。
 
 export function SoftCard({
   children,
@@ -172,6 +176,7 @@ type Step = { label?: string; name?: string; status?: string; reject_reason?: st
 
 /** 簽核鏈時間軸。status 是英文代碼：completed/current/rejected/pending。 */
 export function ChainTimeline({ steps }: { steps: Step[] }) {
+  const { t, tOr } = useI18n();
   const meta = (s?: string) => {
     switch (s) {
       case 'completed':
@@ -199,13 +204,13 @@ export function ChainTimeline({ steps }: { steps: Step[] }) {
             </View>
             <View style={{ flex: 1, paddingLeft: 12, paddingBottom: last ? 0 : 18 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styles.stepLabel}>{st.label ?? `第 ${i + 1} 關`}</Text>
+                <Text style={styles.stepLabel}>{tOr(st.label, t('第 {n} 關', { n: i + 1 }))}</Text>
                 <View style={{ flex: 1 }} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: m.c }}>{m.label}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: m.c }}>{t(m.label)}</Text>
               </View>
-              <Text style={styles.stepName}>{st.name ?? '未指定'}</Text>
+              <Text style={styles.stepName}>{st.name ?? t('未指定')}</Text>
               {st.reject_reason ? (
-                <Text style={styles.stepReason}>退回原因：{st.reject_reason}</Text>
+                <Text style={styles.stepReason}>{t('退回原因：{reason}', { reason: st.reject_reason })}</Text>
               ) : null}
             </View>
           </View>
@@ -248,13 +253,14 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 12, fontWeight: '700' },
   pill: {
-    height: 54,
+    minHeight: 54,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  pillText: { fontSize: 16, fontWeight: '700' },
+  pillText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
   section: {
     fontSize: 12.5,
     fontWeight: '700',

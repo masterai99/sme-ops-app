@@ -33,7 +33,7 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
 
 export function useIdentity(): IdentityValue {
   const v = useContext(IdentityContext);
-  if (!v) throw new Error('useIdentity 必須在 IdentityProvider 內使用');
+  if (!v) throw new Error('useIdentity 必須在 IdentityProvider 內使用'); // i18n-ok 開發者錯誤，不會顯示給使用者
   return v;
 }
 

@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
+import { useI18n } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
+// 月曆週一起始：欄位依序對應 Date#getDay() 的 1…6, 0
+const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0];
 
 // 我的班表。月曆而不是清單 —— 排班要看的是形狀（連上幾天、休在哪）。
 export default function ScheduleScreen() {
+  const { t, monthYearLabel } = useI18n();
   const api = useApi();
   const router = useRouter();
   const [month, setMonth] = useState(() => {
@@ -34,11 +37,11 @@ export default function ScheduleScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="我的班表" />
+      <BackHeader title={t('我的班表')} />
       <View style={{ paddingHorizontal: 18 }}>
         <View style={styles.monthBar}>
           <Pressable onPress={() => shift(-1)} style={styles.arrow}><Text style={styles.arrowText}>‹</Text></Pressable>
-          <Text style={styles.monthLabel}>{month.y} 年 {month.m} 月</Text>
+          <Text style={styles.monthLabel}>{monthYearLabel(month.y, month.m)}</Text>
           <Pressable onPress={() => shift(1)} style={styles.arrow}><Text style={styles.arrowText}>›</Text></Pressable>
         </View>
 
@@ -47,10 +50,10 @@ export default function ScheduleScreen() {
             <Calendar y={month.y} m={month.m} byDay={byDay} thisMonth={thisMonth} today={today.getDate()}
               onSwap={(d) => router.push(`/swap?date=${month.y}-${String(month.m).padStart(2,'0')}-${String(d).padStart(2,'0')}` as any)} />
             {Object.keys(byDay).length > 0 ? (
-              <Text style={styles.swapHint}>點未來有班的日期可申請換班</Text>
+              <Text style={styles.swapHint}>{t('點未來有班的日期可申請換班')}</Text>
             ) : null}
             {Object.keys(byDay).length === 0 ? (
-              <EmptyState title="這個月還沒有班表" hint="排班發布後才看得到" />
+              <EmptyState title={t('這個月還沒有班表')} hint={t('排班發布後才看得到')} />
             ) : (
               <Summary y={month.y} m={month.m} byDay={byDay} thisMonth={thisMonth} today={today.getDate()} />
             )}
@@ -62,14 +65,15 @@ export default function ScheduleScreen() {
 }
 
 function Calendar({ y, m, byDay, thisMonth, today, onSwap }: { y: number; m: number; byDay: Record<number, string>; thisMonth: boolean; today: number; onSwap: (d: number) => void }) {
+  const { t, weekdayShort } = useI18n();
   const days = new Date(y, m, 0).getDate();
   const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 週一起始
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   return (
     <SoftCard>
       <View style={{ flexDirection: 'row' }}>
-        {WEEK.map((w, i) => (
-          <Text key={w} style={[styles.weekHead, { color: i >= 5 ? C.textMuted : C.textSecondary }]}>{w}</Text>
+        {WEEK_DAYS.map((wd, i) => (
+          <Text key={wd} numberOfLines={1} style={[styles.weekHead, { color: i >= 5 ? C.textMuted : C.textSecondary }]}>{weekdayShort(wd)}</Text>
         ))}
       </View>
       <View style={styles.grid}>
@@ -83,7 +87,7 @@ function Calendar({ y, m, byDay, thisMonth, today, onSwap }: { y: number; m: num
             <Pressable key={i} style={styles.cell} disabled={!swappable} onPress={() => onSwap(d)}>
               <View style={[styles.day, on && { backgroundColor: C.accentDim }, isToday && styles.todayRing]}>
                 <Text style={[styles.dayNum, { color: on ? C.accent : C.textSecondary }]}>{d}</Text>
-                <Text style={[styles.dayShift, { color: on ? C.accent : C.textMuted }]}>{on ? s.split(' – ')[0] : '休'}</Text>
+                <Text style={[styles.dayShift, { color: on ? C.accent : C.textMuted }]}>{on ? s.split(' – ')[0] : t('休')}</Text>
               </View>
             </Pressable>
           );
@@ -94,20 +98,21 @@ function Calendar({ y, m, byDay, thisMonth, today, onSwap }: { y: number; m: num
 }
 
 function Summary({ y, m, byDay, thisMonth, today }: { y: number; m: number; byDay: Record<number, string>; thisMonth: boolean; today: number }) {
+  const { t, weekdayShort } = useI18n();
   const hours = Object.values(byDay).reduce((a, s) => a + span(s), 0);
   const upcoming = Object.keys(byDay).map(Number).filter((d) => !thisMonth || d >= today).sort((a, b) => a - b);
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 13 }}>
-        <Stat label="上班天數" value={String(Object.keys(byDay).length)} unit="天" />
-        <Stat label="排定時數" value={trim(hours)} unit="小時" />
+        <Stat label={t('上班天數')} value={String(Object.keys(byDay).length)} unit={t('天')} />
+        <Stat label={t('排定時數')} value={trim(hours)} unit={t('小時')} />
       </View>
       {upcoming.length ? (
         <>
-          <SectionLabel>{thisMonth ? '接下來' : '全部班別'}</SectionLabel>
+          <SectionLabel>{t(thisMonth ? '接下來' : '全部班別')}</SectionLabel>
           <SoftCard>
             {upcoming.slice(0, thisMonth ? 8 : 31).map((d) => (
-              <InfoRow key={d} label={`${m}/${d}（${WEEK[(new Date(y, m - 1, d).getDay() + 6) % 7]}）`} value={byDay[d]} />
+              <InfoRow key={d} label={t('{m}/{d}（{wd}）', { m, d, wd: weekdayShort(new Date(y, m - 1, d).getDay()) })} value={byDay[d]} />
             ))}
           </SoftCard>
         </>

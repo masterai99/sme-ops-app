@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, Eyebrow, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
@@ -9,6 +10,7 @@ import { useAsync } from '@/lib/useAsync';
 // 假期額度。特休取 §38 單一真相，其餘取 leave_balances，補休另列
 // （它一筆一筆有到期日，只給總額等於沒提醒誰快過期）。
 export default function BalancesScreen() {
+  const t = useT();
   const api = useApi();
   const balances = useAsync(() => api.leaveBalances(), []);
   const ent = useAsync(() => api.annualEntitlement(), []);
@@ -27,29 +29,33 @@ export default function BalancesScreen() {
   const quota = num(e?.[isPt ? 'pt_hours' : 'ft_days']);
   const used = num(annual[0]?.used_days);
   const unit = isPt ? '小時' : '天';
+  const qty = (v: number) => t(isPt ? '{n} 小時' : '{n} 天', { n: trim(v) });
   const hasAnnual = e && e.ok !== false;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="假期額度" />
+      <BackHeader title={t('假期額度')} />
       <View style={{ paddingHorizontal: 18 }}>
-        <Text style={styles.sub}>依到職日與年度週年期計算</Text>
+        <Text style={styles.sub}>{t('依到職日與年度週年期計算')}</Text>
         {loading ? <Loading /> : (
           <>
             {hasAnnual ? (
               <SoftCard colors={C.greenCard}>
-                <Eyebrow color={C.accent}>特休{num(e?.years_worked) > 0 ? `　·　年資 ${trim(num(e?.years_worked))} 年` : ''}</Eyebrow>
+                <Eyebrow color={C.accent}>
+                  {t('特休')}
+                  {num(e?.years_worked) > 0 ? '　·　' + t('年資 {n} 年', { n: trim(num(e?.years_worked)) }) : ''}
+                </Eyebrow>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
                   <Text style={styles.big}>{trim(quota - used)}</Text>
-                  <Text style={styles.unit}>{unit}</Text>
-                  <Text style={styles.canUse}>可休</Text>
+                  <Text style={styles.unit}>{t(unit)}</Text>
+                  <Text style={styles.canUse}>{t('可休')}</Text>
                 </View>
                 <View style={styles.bar}>
                   <View style={[styles.barFill, { width: `${quota <= 0 ? 0 : Math.min(100, (used / quota) * 100)}%` }]} />
                 </View>
                 <Text style={styles.meta}>
-                  共 {trim(quota)} {unit}　·　已用 {trim(used)} {unit}
-                  {annual[0]?.expires_at ? `　·　${annual[0].expires_at} 到期` : ''}
+                  {t('共 {total}　·　已用 {used}', { total: qty(quota), used: qty(used) })}
+                  {annual[0]?.expires_at ? '　·　' + t('{date} 到期', { date: String(annual[0].expires_at) }) : ''}
                 </Text>
               </SoftCard>
             ) : null}
@@ -58,21 +64,24 @@ export default function BalancesScreen() {
 
             {others.length ? (
               <>
-                <SectionLabel>其他假別</SectionLabel>
+                <SectionLabel>{t('其他假別')}</SectionLabel>
                 <SoftCard>
                   {others.map((b, i) => (
                     <InfoRow
                       key={i}
-                      label={leaveTypeName(b.leave_type)}
-                      value={`剩 ${trim(num(b.total_days) - num(b.used_days))} 天　/　共 ${trim(num(b.total_days))} 天`}
+                      label={t(leaveTypeName(b.leave_type))}
+                      value={t('剩 {left} 天　/　共 {total} 天', {
+                        left: trim(num(b.total_days) - num(b.used_days)),
+                        total: trim(num(b.total_days)),
+                      })}
                     />
                   ))}
                 </SoftCard>
               </>
             ) : null}
 
-            {!hasAnnual && !others.length ? <EmptyState title="還沒有額度資料" hint="到職滿半年後才會有特休" /> : null}
-            <Text style={styles.foot}>實際可請天數／時數以人資核定為準。</Text>
+            {!hasAnnual && !others.length ? <EmptyState title={t('還沒有額度資料')} hint={t('到職滿半年後才會有特休')} /> : null}
+            <Text style={styles.foot}>{t('實際可請天數／時數以人資核定為準。')}</Text>
           </>
         )}
       </View>
@@ -81,30 +90,37 @@ export default function BalancesScreen() {
 }
 
 function CompCard({ comp }: { comp: Record<string, any> }) {
+  const t = useT();
   const remain = num(comp.total_remaining);
   const reserved = num(comp.total_reserved);
   const ledgers: any[] = Array.isArray(comp.ledgers) ? comp.ledgers : [];
   const soon = ledgers.filter((l) => num(l.days_to_expire) <= 30);
   return (
     <SoftCard>
-      <Eyebrow>補休餘額</Eyebrow>
+      <Eyebrow>{t('補休餘額')}</Eyebrow>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
         <Text style={styles.big}>{trim(remain)}</Text>
-        <Text style={styles.unit}>小時</Text>
-        {reserved > 0 ? <Text style={styles.reserved}>已排定 {trim(reserved)} 小時</Text> : null}
+        <Text style={styles.unit}>{t('小時')}</Text>
+        {reserved > 0 ? <Text style={styles.reserved}>{t('已排定 {n} 小時', { n: trim(reserved) })}</Text> : null}
       </View>
       {soon.length ? (
         <View style={styles.soonBox}>
           <Text style={styles.soonText}>
-            有 {soon.length} 筆 30 天內到期，共 {trim(soon.reduce((a, l) => a + num(l.hours_remaining), 0))} 小時
+            {t('有 {count} 筆 30 天內到期，共 {hours} 小時', {
+              count: soon.length,
+              hours: trim(soon.reduce((a, l) => a + num(l.hours_remaining), 0)),
+            })}
           </Text>
         </View>
       ) : null}
       {ledgers.slice(0, 8).map((l, i) => (
         <InfoRow
           key={i}
-          label={`${md(l.ot_date)} 加班`}
-          value={`剩 ${trim(num(l.hours_remaining))} 小時${l.expires_at ? `　·　${md(l.expires_at)} 到期` : ''}`}
+          label={t('{date} 加班', { date: md(l.ot_date) })}
+          value={
+            t('剩 {n} 小時', { n: trim(num(l.hours_remaining)) }) +
+            (l.expires_at ? '　·　' + t('{date} 到期', { date: md(l.expires_at) }) : '')
+          }
         />
       ))}
     </SoftCard>

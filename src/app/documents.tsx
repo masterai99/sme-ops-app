@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 // 公司文件。依分類篩選；點開用系統瀏覽器開連結。
 export default function DocumentsScreen() {
+  const t = useT();
   const api = useApi();
   const q = useAsync(() => api.documents(), []);
   const [cat, setCat] = useState<string | null>(null);
@@ -19,16 +21,17 @@ export default function DocumentsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="公司文件" />
+      <BackHeader title={t('公司文件')} />
       <View style={{ paddingHorizontal: 18 }}>
         {q.loading ? <Loading /> : (q.data?.documents ?? []).length === 0 ? (
-          <EmptyState title="還沒有文件" hint="公司上傳後會出現在這裡" />
+          <EmptyState title={t('還沒有文件')} hint={t('公司上傳後會出現在這裡')} />
         ) : (
           <>
             {categories.length ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-                <Chip label="全部" on={!cat} onPress={() => setCat(null)} />
-                {categories.map((c) => <Chip key={c} label={c} on={cat === c} onPress={() => setCat(c)} />)}
+                <Chip label={t('全部')} on={!cat} onPress={() => setCat(null)} />
+                {/* 篩選比對用原始分類名，只有顯示過 t() */}
+                {categories.map((c) => <Chip key={c} label={t(c)} on={cat === c} onPress={() => setCat(c)} />)}
               </ScrollView>
             ) : null}
             {docs.map((d) => <DocRow key={String(d.id)} d={d} />)}
@@ -48,6 +51,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 function DocRow({ d }: { d: Record<string, any> }) {
+  const t = useT();
   const url = d.url ? String(d.url) : null;
   return (
     <SoftCard colors={C.plainCard} onPress={url ? () => Linking.openURL(url) : undefined}>
@@ -56,7 +60,7 @@ function DocRow({ d }: { d: Record<string, any> }) {
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{String(d.name ?? '')}</Text>
           <Text style={styles.meta}>
-            {[d.category, d.size, d.upload_date].filter(Boolean).join('　·　')}
+            {[d.category ? t(String(d.category)) : null, d.size, d.upload_date].filter(Boolean).join('　·　')}
           </Text>
         </View>
         {url ? <Ionicons name="open-outline" size={20} color={C.textMuted} /> : null}

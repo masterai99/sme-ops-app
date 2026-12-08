@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PageHeader } from '@/components/kit';
+import { LangButton } from '@/components/lang-picker';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -61,6 +63,7 @@ const CATALOG: Section[] = [
 const PERM_CODES = ['nav.dashboard', 'nav.schedule.basic', 'nav.hr', 'nav.org.employees', 'nav.talent'];
 
 export default function MoreScreen() {
+  const t = useT();
   const api = useApi();
   const me = useAsync(() => api.me(), []);
   const perms = useAsync(() => api.permissions(PERM_CODES), []);
@@ -69,14 +72,17 @@ export default function MoreScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <PageHeader eyebrow="你有權限的功能" title={(me.data?.name as string) ?? '我的'} />
+      <PageHeader eyebrow={t('你有權限的功能')} title={(me.data?.name as string) ?? t('我的')} />
       <View style={{ paddingHorizontal: 18 }}>
+        <View style={{ marginTop: 10 }}>
+          <LangButton />
+        </View>
         {CATALOG.map((sec) => {
           const visible = sec.items.filter((e) => has(e.code));
           if (!visible.length) return null;
           return (
             <View key={sec.title}>
-              <Text style={styles.section}>{sec.title}</Text>
+              <Text style={styles.section}>{t(sec.title)}</Text>
               <View style={styles.grid}>
                 {visible.map((e) => (
                   <Tile key={e.label} entry={e} />
@@ -91,6 +97,7 @@ export default function MoreScreen() {
 }
 
 function Tile({ entry }: { entry: Entry }) {
+  const t = useT();
   const router = useRouter();
   const ready = !!entry.ready && !!entry.route;
   return (
@@ -100,8 +107,8 @@ function Tile({ entry }: { entry: Entry }) {
       <View style={[styles.tileIcon, { backgroundColor: ready ? C.accentDim : C.surfaceAlt }]}>
         <Ionicons name={entry.icon} size={22} color={ready ? C.accent : C.textMuted} />
       </View>
-      <Text style={[styles.tileLabel, { color: ready ? C.text : C.textSecondary }]}>{entry.label}</Text>
-      {!ready && <Text style={styles.soon}>施工中</Text>}
+      <Text style={[styles.tileLabel, { color: ready ? C.text : C.textSecondary }]}>{t(entry.label)}</Text>
+      {!ready && <Text style={styles.soon}>{t('施工中')}</Text>}
     </Pressable>
   );
 }

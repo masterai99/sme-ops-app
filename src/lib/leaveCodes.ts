@@ -4,6 +4,8 @@
 // 地方都一致 —— 請假單的 type 欄位實測會中英混用（有的回「特休」、有的
 // 回 annual / comp）。所以顯示前一律過這張表：是代碼就翻中文，已經是
 // 中文（或自訂結算名稱如「特休假2025結算」）就原樣帶過。
+//
+// 回傳的一律是中文；畫面顯示時再過 t()：t(leaveTypeName(code))。
 export const LEAVE_CODE_NAMES: Record<string, string> = {
   annual: '特休',
   sick: '病假',

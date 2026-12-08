@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading, SoftCard, StatusChip } from '@/components/kit';
+import { useI18n } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
-
 // 出勤紀錄。一天一列並對照當天班表 —— 只列打卡時間看不出遲到，
 // 而那正是會來查這頁的原因。
 export default function AttendanceScreen() {
+  const { t, monthYearLabel } = useI18n();
   const api = useApi();
   const [month, setMonth] = useState(() => {
     const n = new Date();
@@ -40,22 +40,22 @@ export default function AttendanceScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="出勤紀錄" />
+      <BackHeader title={t('出勤紀錄')} />
       <View style={{ paddingHorizontal: 18 }}>
         <View style={styles.monthBar}>
           <Pressable onPress={() => shift(-1)} style={styles.arrow}><Text style={styles.arrowText}>‹</Text></Pressable>
-          <Text style={styles.monthLabel}>{month.y} 年 {month.m} 月</Text>
+          <Text style={styles.monthLabel}>{monthYearLabel(month.y, month.m)}</Text>
           <Pressable onPress={() => shift(1)} style={styles.arrow}><Text style={styles.arrowText}>›</Text></Pressable>
         </View>
 
         {att.loading ? <Loading /> : rows.length === 0 ? (
-          <EmptyState title="這個月還沒有打卡紀錄" hint="打卡後會出現在這裡" />
+          <EmptyState title={t('這個月還沒有打卡紀錄')} hint={t('打卡後會出現在這裡')} />
         ) : (
           <>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Stat label="出勤天數" value={String(rows.length)} unit="天" />
-              <Stat label="總工時" value={trim(hours)} unit="小時" />
-              <Stat label="遲到" value={String(lateCount)} unit="次" warn={lateCount > 0} />
+              <Stat label={t('出勤天數')} value={String(rows.length)} unit={t('天')} />
+              <Stat label={t('總工時')} value={trim(hours)} unit={t('小時')} />
+              <Stat label={t('遲到')} value={String(lateCount)} unit={t('次')} warn={lateCount > 0} />
             </View>
             <View style={{ height: 14 }} />
             <SoftCard>
@@ -69,6 +69,7 @@ export default function AttendanceScreen() {
 }
 
 function DayRow({ r, shift }: { r: Record<string, any>; shift?: string }) {
+  const { t, weekdayLabel } = useI18n();
   const d = new Date(String(r.date));
   const inAt = hhmm(r.clock_in);
   const outAt = hhmm(r.clock_out);
@@ -79,19 +80,19 @@ function DayRow({ r, shift }: { r: Record<string, any>; shift?: string }) {
     <View style={styles.dayRow}>
       <View style={{ width: 52 }}>
         <Text style={styles.dayDate}>{isNaN(d.getTime()) ? '—' : `${d.getMonth() + 1}/${d.getDate()}`}</Text>
-        <Text style={styles.dayWeek}>{isNaN(d.getTime()) ? '' : `週${WEEK[d.getDay()]}`}</Text>
+        <Text style={styles.dayWeek}>{isNaN(d.getTime()) ? '' : weekdayLabel(d.getDay())}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <Text style={[styles.times, { color: outAt ? C.text : C.danger }]}>
-            {inAt ?? '—'}　→　{outAt ?? '未打卡'}
+            {inAt ?? '—'}　→　{outAt ?? t('未打卡')}
           </Text>
-          {outing ? <StatusChip label="外出" color={C.info} /> : null}
+          {outing ? <StatusChip label={t('外出')} color={C.info} /> : null}
         </View>
-        {shift ? <Text style={styles.shift}>班表 {shift}</Text> : null}
+        {shift ? <Text style={styles.shift}>{t('班表 {shift}', { shift })}</Text> : null}
       </View>
-      {late ? <StatusChip label="遲到" color={C.warning} />
-        : status && status !== '正常' ? <StatusChip label={status} color={C.textSecondary} />
+      {late ? <StatusChip label={t('遲到')} color={C.warning} />
+        : status && status !== '正常' ? <StatusChip label={t(status)} color={C.textSecondary} />
         : <Text style={styles.hrs}>{trim(num(r.total_hours))} h</Text>}
     </View>
   );

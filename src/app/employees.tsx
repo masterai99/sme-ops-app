@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -10,6 +11,7 @@ import { useAsync } from '@/lib/useAsync';
 // 員工資料（主管查看）。可搜尋、依門市分組。查看用，不編輯 —— 編輯留電腦版。
 export default function EmployeesScreen() {
   const api = useApi();
+  const t = useT();
   const q = useAsync(() => api.listEmployees(), []);
   const [kw, setKw] = useState('');
 
@@ -21,11 +23,12 @@ export default function EmployeesScreen() {
     });
     const byStore: Record<string, any[]> = {};
     for (const e of list) {
-      const store = String(e.store || '未分配門市');
+      // 沒門市的歸到空字串那組，標題顯示時才翻成「未分配門市」，排最後
+      const store = String(e.store || '');
       (byStore[store] ??= []).push(e);
     }
     return Object.entries(byStore)
-      .sort((a, b) => a[0].localeCompare(b[0]))
+      .sort((a, b) => Number(a[0] === '') - Number(b[0] === '') || a[0].localeCompare(b[0]))
       .map(([title, data]) => ({ title, data }));
   }, [q.data, kw]);
 
@@ -33,14 +36,14 @@ export default function EmployeesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BackHeader title="員工資料" />
+      <BackHeader title={t('員工資料')} />
       <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={C.textMuted} />
           <TextInput
             value={kw}
             onChangeText={setKw}
-            placeholder={`搜尋 ${total} 位員工（姓名／職位／門市）`}
+            placeholder={t('搜尋 {n} 位員工（姓名／職位／門市）', { n: total })}
             placeholderTextColor={C.textMuted}
             style={{ flex: 1, marginLeft: 8, fontSize: 15, color: C.text, paddingVertical: 10 }}
           />
@@ -49,7 +52,7 @@ export default function EmployeesScreen() {
       </View>
 
       {q.loading ? <Loading /> : total === 0 ? (
-        <EmptyState title="沒有員工資料" hint="需要主管權限" />
+        <EmptyState title={t('沒有員工資料')} hint={t('需要主管權限')} />
       ) : (
         <SectionList
           sections={sections}
@@ -57,10 +60,10 @@ export default function EmployeesScreen() {
           contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: NAV_SPACE }}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (
-            <Text style={styles.store}>{section.title}　·　{section.data.length} 人</Text>
+            <Text style={styles.store}>{section.title || t('未分配門市')}　·　{t('{n} 人', { n: section.data.length })}</Text>
           )}
           renderItem={({ item }) => <Row e={item} />}
-          ListEmptyComponent={<EmptyState title="找不到符合的員工" />}
+          ListEmptyComponent={<EmptyState title={t('找不到符合的員工')} />}
         />
       )}
     </View>

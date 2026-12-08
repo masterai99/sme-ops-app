@@ -11,6 +11,7 @@ import {
   SoftCard,
   StatusChip,
 } from '@/components/kit';
+import { useI18n } from '@/i18n';
 import { Api } from '@/lib/api';
 import { useApi } from '@/lib/identity';
 import { C, Gap, NAV_SPACE } from '@/lib/theme';
@@ -22,14 +23,20 @@ function hhmm(v: unknown): string | null {
   return s.length >= 5 ? s.slice(0, 5) : s;
 }
 
-function greeting(): string {
+/** 問候語：[沒名字, 帶名字]（中文原文，顯示時才翻）。 */
+function greeting(): [string, string] {
   const h = new Date().getHours();
-  if (h < 11) return '早安';
-  if (h < 18) return '午安';
-  return '晚安';
+  if (h < 11) return ['早安', '早安，{name}'];
+  if (h < 18) return ['午安', '午安，{name}'];
+  return ['晚安', '晚安，{name}'];
+}
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
 export default function HomeScreen() {
+  const { t, monthDayLabel, weekdayLong } = useI18n();
   const api = useApi();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -44,6 +51,7 @@ export default function HomeScreen() {
   const balances = useAsync(() => api.leaveBalances(), []);
 
   const loading = me.loading;
+  const now = new Date();
 
   const name = (me.data?.name as string) ?? '';
   const inAt = hhmm(today.data?.clock_in);
@@ -66,7 +74,7 @@ export default function HomeScreen() {
     const quota = Number(ent.data[isPt ? 'pt_hours' : 'ft_days'] ?? 0);
     const annual = (balances.data ?? []).find((b) => String(b.leave_type) === 'annual');
     const used = Number(annual?.used_days ?? 0);
-    return { value: (quota - used), unit: isPt ? '小時' : '天' };
+    return { value: (quota - used), unit: isPt ? '小時' : '天' }; // 單位是中文原文，顯示時才翻
   }, [ent.data, balances.data]);
 
   const reloadAll = () => {
@@ -94,50 +102,53 @@ export default function HomeScreen() {
         {/* 問候 + 上班狀態 */}
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.date}>{dateLabel()}</Text>
-            <Text style={styles.greet}>{greeting()}，{name}</Text>
+            <Text style={styles.date}>{`${monthDayLabel(now.getMonth() + 1, now.getDate())}　${weekdayLong(now.getDay())}`}</Text>
+            <Text style={styles.greet}>{name ? t(greeting()[1], { name }) : t(greeting()[0])}</Text>
           </View>
           <View style={styles.statusPill}>
             <View style={[styles.dot, { backgroundColor: inAt && !done ? C.accent : C.textMuted }]} />
-            <Text style={styles.statusText}>{inAt ? (done ? '已下班' : '上班中') : '未上班'}</Text>
+            <Text style={styles.statusText}>{t(inAt ? (done ? '已下班' : '上班中') : '尚未上班')}</Text>
           </View>
         </View>
 
         {/* 今日打卡卡 */}
         <SoftCard colors={C.greenCard} onPress={() => {}}>
-          <Eyebrow color={C.accent}>今日打卡{todayShift ? `　·　班表 ${todayShift}` : ''}</Eyebrow>
+          <Eyebrow color={C.accent}>
+            {t('今日打卡')}
+            {todayShift ? '　·　' + t('班表 {shift}', { shift: todayShift }) : ''}
+          </Eyebrow>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 }}>
             <Text style={styles.clock}>{inAt ?? '—'}</Text>
             <Text style={styles.clockSub}>
-              {inAt ? (done ? `下班 ${outAt}` : '已上班 · 尚未打下班卡') : '尚未打卡'}
+              {inAt ? (done ? t('下班 {time}', { time: outAt }) : t('已上班　·　尚未打下班卡')) : t('今天還沒打卡')}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <View style={{ flex: 1 }}>
-              <PillButton label={inAt ? (done ? '今日完成' : '下班打卡') : '上班打卡'} expand onPress={() => {}} />
+              <PillButton label={t(inAt ? (done ? '今日完成' : '下班打卡') : '上班打卡')} expand onPress={() => {}} />
             </View>
-            <PillButton label="外出" primary={false} onPress={() => {}} />
+            <PillButton label={t('外出')} primary={false} onPress={() => {}} />
           </View>
         </SoftCard>
 
         {/* 兩格小數據 */}
         <View style={{ flexDirection: 'row', gap: 13, marginTop: 2 }}>
           <Mini
-            label="今天班表"
-            value={todayShift ? todayShift.split(' – ')[0] : '休'}
-            sub={todayShift ? `至 ${todayShift.split(' – ')[1]}` : '沒有排班'}
+            label={t('今天班表')}
+            value={todayShift ? todayShift.split(' – ')[0] : t('休')}
+            sub={todayShift ? t('至 {time}', { time: todayShift.split(' – ')[1] }) : t('沒有排班')}
             onPress={() => router.push('/schedule')}
           />
           <Mini
-            label="特休剩餘"
+            label={t('特休剩餘')}
             value={annualRemain ? trim(annualRemain.value) : '—'}
-            sub={annualRemain ? annualRemain.unit : '尚無資料'}
+            sub={t(annualRemain ? annualRemain.unit : '尚無資料')}
             onPress={() => router.push('/balances')}
           />
         </View>
 
         {me.error ? (
-          <EmptyState title="讀取失敗" hint={String(me.error)} />
+          <EmptyState title={t('讀取失敗')} hint={t(errText(me.error))} />
         ) : null}
       </View>
     </ScrollView>
@@ -160,11 +171,6 @@ function trim(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
-function dateLabel(): string {
-  const d = new Date();
-  const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${wk}`;
-}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
