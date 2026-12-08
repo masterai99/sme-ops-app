@@ -8,7 +8,9 @@
     "scheme": "smeopsexpo",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.smeops.hr",
+      "infoPlist": {}
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.smeopsexpo"
+      "package": "com.smeops.hr"
     },
     "web": {
       "output": "server",
@@ -36,11 +38,33 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-localization",
+      "expo-build-properties",
+      "@sentry/react-native",
+      "@react-native-firebase/app",
+      "@react-native-firebase/analytics"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "findyourlight",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "151ad591-2a46-4579-ac0d-68a84c2e61c0"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/151ad591-2a46-4579-ac0d-68a84c2e61c0"
     }
   }
 }
