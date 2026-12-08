@@ -465,4 +465,31 @@ export class Api {
     }
     return null;
   }
+
+  // ── 推播 ────────────────────────────────────────────────────────────
+  /** 註冊 Expo 推播 token（migration 20261208120000_app_push_tokens）。
+   *  回傳 false = 這個 LINE 帳號沒有對應的在職員工；RPC 不存在等錯誤直接拋出。 */
+  async registerPushToken(p: {
+    token: string;
+    platform: 'ios' | 'android';
+    deviceName?: string | null;
+    appVersion?: string | null;
+    locale?: string | null;
+  }): Promise<boolean> {
+    const { data, error } = await this.rpc('app_register_push_token', {
+      p_token: p.token,
+      p_platform: p.platform,
+      p_device_name: p.deviceName ?? null,
+      p_app_version: p.appVersion ?? null,
+      p_locale: p.locale ?? null,
+    });
+    if (error) throw new Error(error.message); // 只進 Sentry，不顯示給使用者
+    return data === true;
+  }
+
+  /** 登出／關閉推播時停用這支手機的 token。 */
+  async unregisterPushToken(token: string): Promise<void> {
+    const { error } = await this.rpc('app_unregister_push_token', { p_token: token });
+    if (error) throw new Error(error.message); // 只進 Sentry，不顯示給使用者
+  }
 }

@@ -13,11 +13,12 @@ import {
   View,
 } from 'react-native';
 
-import { BackHeader, Loading, PillButton, SoftCard } from '@/components/kit';
+import { BackHeader, PillButton, SoftCard } from '@/components/kit';
 import { useI18n, useT } from '@/i18n';
+import { trackEvent } from '@/lib/analytics';
 import { Field, FORM_DEFS } from '@/lib/formDefs';
 import { useApi } from '@/lib/identity';
-import { C, dimOf, NAV_SPACE, Radii } from '@/lib/theme';
+import { C, dimOf, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 export default function FormScreen() {
@@ -77,6 +78,7 @@ export default function FormScreen() {
       const args = def.args ? def.args(filled) : { p_payload: filled };
       const failure = await api.submitRequest(def.rpc, args);
       if (failure) { setError(t(failure)); return; }
+      trackEvent('request_submitted', { form: String(id) });
       ToastAndroid?.show?.(t('{title}已送出，等待簽核', { title: t(def.title) }), ToastAndroid.LONG);
       router.back();
     } catch (e) {

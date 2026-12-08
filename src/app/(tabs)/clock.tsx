@@ -1,16 +1,32 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyState, Eyebrow, InfoRow, Loading, PageHeader, PillButton, SoftCard, StatusChip } from '@/components/kit';
+import { Eyebrow, InfoRow, Loading, PageHeader, PillButton, SoftCard, StatusChip } from '@/components/kit';
 import { useI18n } from '@/i18n';
+import { trackEvent } from '@/lib/analytics';
 import { Api } from '@/lib/api';
-import { useApi, useIdentity } from '@/lib/identity';
+import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 type Fix = { lat: number; lng: number; accuracy: number } | null;
+type LocResult = { state: 'denied' | 'fail' } | { state: 'ok'; fix: NonNullable<Fix> };
+
+/** 要定位權限並取一次座標。不碰畫面狀態，結果交給呼叫端套用。 */
+async function readLocation(): Promise<LocResult> {
+  try {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') return { state: 'denied' };
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    return {
+      state: 'ok',
+      fix: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 9999 },
+    };
+  } catch {
+    return { state: 'fail' };
+  }
+}
 
 // 打卡。範圍判定在後端 —— 這裡只負責取座標、顯示最近門市與距離
 // （讓人按下去之前心裡有底），結果由後端回。
@@ -29,24 +45,31 @@ export default function ClockScreen() {
   }, []);
 
   const [fix, setFix] = useState<Fix>(null);
-  const [locState, setLocState] = useState<'idle' | 'getting' | 'denied' | 'ok' | 'fail'>('idle');
+  const [locState, setLocState] = useState<'getting' | 'denied' | 'ok' | 'fail'>('getting');
   const [busy, setBusy] = useState(false);
   const [outing, setOuting] = useState(false);
 
-  const getLocation = async () => {
-    setLocState('getting');
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { setLocState('denied'); return; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      setFix({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 9999 });
-      setLocState('ok');
-    } catch {
-      setLocState('fail');
-    }
+  const applyLocation = (r: LocResult) => {
+    if (r.state === 'ok') setFix(r.fix);
+    setLocState(r.state);
   };
 
-  useEffect(() => { getLocation(); }, []);
+  // 重新定位鈕：先顯示「定位中」再抓
+  const getLocation = () => {
+    setLocState('getting');
+    readLocation().then(applyLocation);
+  };
+
+  // 進頁面自動定位一次（初始狀態就是 getting，effect 裡不同步 setState）
+  useEffect(() => {
+    let alive = true;
+    readLocation().then((r) => {
+      if (alive) applyLocation(r);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // 最近門市（純顯示）
   const nearest = useMemo(() => {
@@ -93,6 +116,7 @@ export default function ClockScreen() {
           r.locationName ? t('地點：{name}', { name: r.locationName }) : '',
           r.reminder ? t(String(r.reminder)) : '',
         ].filter(Boolean);
+        trackEvent(action, { mode: outing ? 'outing' : 'normal', weak_gps: force });
         Alert.alert(t(action === 'clock_in' ? '上班打卡成功' : '下班打卡成功'), lines.join('\n') || undefined);
         today.reload();
       } else if (r.kind === 'weakGps') {

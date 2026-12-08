@@ -9,8 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.smeops.hr",
-      "infoPlist": {}
+      "bundleIdentifier": "com.smeops.hr"
     },
     "android": {
       "adaptiveIcon": {
@@ -40,10 +39,22 @@
       "expo-web-browser",
       "expo-secure-store",
       "expo-localization",
-      "expo-build-properties",
       "@sentry/react-native",
-      "@react-native-firebase/app",
-      "@react-native-firebase/analytics"
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#2F6B52"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -42,3 +42,7 @@ example
 /ios
 /android
 .env
+
+# Firebase service account (FCM V1) — never commit
+*-firebase-adminsdk-*.json
+service-account*.json
