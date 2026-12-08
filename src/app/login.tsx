@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Api } from '@/lib/api';
-import { DEV_LINE_USER_ID, useIdentity } from '@/lib/identity';
+import { useIdentity } from '@/lib/identity';
 import { lineLogin } from '@/lib/lineLogin';
 import { C } from '@/lib/theme';
 
@@ -147,14 +147,9 @@ export default function LoginScreen() {
             autoCorrect={false}
             style={styles.input}
           />
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-            <Pressable style={[styles.devBtn, { flex: 1 }]} onPress={() => onManual(manualId)}>
-              <Text style={styles.devBtnText}>以此身分登入</Text>
-            </Pressable>
-            <Pressable style={[styles.devBtn, styles.devBtnGhost]} onPress={() => onManual(DEV_LINE_USER_ID)}>
-              <Text style={[styles.devBtnText, { color: C.accent }]}>用開發帳號（劉家君）</Text>
-            </Pressable>
-          </View>
+          <Pressable style={[styles.devBtn, { marginTop: 10 }]} onPress={() => onManual(manualId)}>
+            <Text style={styles.devBtnText}>以此身分登入</Text>
+          </Pressable>
         </View>
       ) : null}
     </ScrollView>
@@ -178,6 +173,5 @@ const styles = StyleSheet.create({
   devLabel: { fontSize: 12, color: C.textMuted, marginBottom: 10 },
   input: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingHorizontal: 14, fontSize: 14, color: C.text },
   devBtn: { height: 44, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  devBtnGhost: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.accent },
   devBtnText: { fontSize: 13.5, fontWeight: '700', color: C.white },
 });
