@@ -1,62 +1,78 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 
 import { Api } from './api';
 
-// 身分來源。
+// 身分來源（對齊 Flutter 版 auth_provider/session_store）。
 //
-// 登入一次就一直維持登入 —— App 啟動時從裝置讀回上次的身分（AsyncStorage），
-// 有存就沿用，不會每次都要重登；只有按「登出」才清掉、才需要再登入。
+// 登入一次就維持登入 —— 把 line_user_id 收進裝置的安全儲存（iOS Keychain /
+// Android Keystore，透過 expo-secure-store），之後直接沿用，只有登出才清掉。
+// 後端 liff_* RPC 以 p_line_user_id 認人，信任模型與 LIFF 相同。
 //
-// LINE 原生登入（@xmartlabs/react-native-line）之後接上後，登入成功拿到的
-// line_user_id 只要呼叫 login(id) 存進來即可，其餘程式一行不用改（都透過 useApi()）。
-//
-// 還沒接上真登入前，fallback 用劉家君 #75（督導，有排班／打卡／請假資料，適合開發期對照）。
-const STORAGE_KEY = 'sme.lineUserId';
-const DEV_LINE_USER_ID = 'U87f400407d0b4495478ca7e40fced22b';
+// 真 LINE 原生登入（@xmartlabs/react-native-line）要等 dev build + channel 設定；
+// Expo Go 收不到原生 SDK，開發期用登入頁的「手動輸入 ID」頂著（見 login.tsx）。
+
+const KEY_ID = 'line_user_id';
+const KEY_NAME = 'line_display_name';
+
+// 劉家君 #75 —— 開發手動登入的預設身分（有排班/打卡/請假資料，適合對照）。
+export const DEV_LINE_USER_ID = 'U87f400407d0b4495478ca7e40fced22b';
 
 type IdentityValue = {
-  lineUserId: string;
-  api: Api;
-  ready: boolean; // 已讀完裝置上的持久化身分
-  login: (id: string) => Promise<void>;
-  logout: () => Promise<void>;
+  lineUserId: string | null; // null = 尚未登入
+  displayName: string | null;
+  ready: boolean; // 已讀完安全儲存
+  api: Api; // 永遠可用（未登入時以空字串建，呼叫會失敗但畫面已被導走）
+  signIn: (lineUserId: string, displayName?: string | null) => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
 const IdentityContext = createContext<IdentityValue | null>(null);
 
 export function IdentityProvider({ children }: { children: React.ReactNode }) {
-  const [lineUserId, setLineUserId] = useState<string>(DEV_LINE_USER_ID);
+  const [lineUserId, setLineUserId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   // 啟動時讀回上次登入身分
   useEffect(() => {
     (async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
-        if (saved) setLineUserId(saved);
+        const id = await SecureStore.getItemAsync(KEY_ID);
+        if (id) {
+          setLineUserId(id);
+          setDisplayName(await SecureStore.getItemAsync(KEY_NAME));
+        }
       } catch {
-        // 讀不到就用 fallback，不擋啟動
+        // 讀不到就當未登入，至少還能重新登入
       } finally {
         setReady(true);
       }
     })();
   }, []);
 
-  const login = useCallback(async (id: string) => {
+  const signIn = useCallback(async (id: string, name?: string | null) => {
     setLineUserId(id);
-    try { await AsyncStorage.setItem(STORAGE_KEY, id); } catch { /* 存不進去不致命，當次仍可用 */ }
+    setDisplayName(name ?? null);
+    try {
+      await SecureStore.setItemAsync(KEY_ID, id);
+      if (name) await SecureStore.setItemAsync(KEY_NAME, name);
+    } catch { /* 存不進去不致命，當次仍可用 */ }
   }, []);
 
-  const logout = useCallback(async () => {
-    try { await AsyncStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-    setLineUserId(DEV_LINE_USER_ID);
+  const signOut = useCallback(async () => {
+    setLineUserId(null);
+    setDisplayName(null);
+    try {
+      await SecureStore.deleteItemAsync(KEY_ID);
+      await SecureStore.deleteItemAsync(KEY_NAME);
+    } catch { /* ignore */ }
   }, []);
 
-  const api = useMemo(() => new Api(lineUserId), [lineUserId]);
+  const api = useMemo(() => new Api(lineUserId ?? ''), [lineUserId]);
   const value = useMemo<IdentityValue>(
-    () => ({ lineUserId, api, ready, login, logout }),
-    [lineUserId, api, ready, login, logout],
+    () => ({ lineUserId, displayName, ready, api, signIn, signOut }),
+    [lineUserId, displayName, ready, api, signIn, signOut],
   );
 
   return (
@@ -72,7 +88,7 @@ export function useIdentity(): IdentityValue {
   return v;
 }
 
-/** 後端存取層。 */
+/** 後端存取層（已登入畫面才呼叫；未登入時 gate 會先把人導去登入頁）。 */
 export function useApi(): Api {
   return useIdentity().api;
 }
