@@ -17,6 +17,28 @@ function rows(r: any): Row[] {
   return Array.isArray(r) ? r.filter((x) => x && typeof x === 'object') : [];
 }
 
+// base64 → Uint8Array（RN 沒有可靠的 atob；storage.upload 吃 Uint8Array）。
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64ToBytes(b64: string): Uint8Array {
+  const clean = String(b64 || '').replace(/[^A-Za-z0-9+/]/g, '');
+  const len = Math.floor((clean.length * 3) / 4);
+  const out = new Uint8Array(len);
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64.indexOf(clean[i]);
+    const b = B64.indexOf(clean[i + 1]);
+    const c = B64.indexOf(clean[i + 2]);
+    const d = B64.indexOf(clean[i + 3]);
+    const n = (a << 18) | (b << 12) | ((c & 63) << 6) | (d & 63);
+    if (p < len) out[p++] = (n >> 16) & 255;
+    if (c !== -1 && p < len) out[p++] = (n >> 8) & 255;
+    if (d !== -1 && p < len) out[p++] = n & 255;
+  }
+  return out;
+}
+
+export type Attachment = { base64: string; name: string; mime: string };
+
 export class Api {
   constructor(private lineUserId: string) {}
 
@@ -29,6 +51,25 @@ export class Api {
   async me(): Promise<Row | null> {
     const { data } = await this.rpc('liff_get_employee_by_line_user');
     return data && typeof data === 'object' ? data : null;
+  }
+
+  /** 自助綁定：以這個 line_user_id + 姓名配對在職員工並綁定（取代官方帳號 /註冊）。
+   *  回 { ok, employee_id?, name?, already?, error?('NOT_FOUND'|'MULTIPLE'|'NAME_REQUIRED'), candidates? }。
+   *  用法：new Api(候選 line_user_id).bindByName(姓名) —— 綁定前還沒登入，身分帶在建構子。 */
+  async bindByName(name: string, displayName?: string | null, taxId?: string | null): Promise<Row> {
+    const { data, error } = await this.rpc('liff_bind_by_name', {
+      p_name: name, p_display_name: displayName ?? null, p_tax_id: taxId ?? null,
+    });
+    if (error) return { ok: false, error: error.message ?? 'RPC_ERROR' };
+    return data && typeof data === 'object' ? (data as Row) : { ok: false, error: 'UNKNOWN' };
+  }
+
+  /** 用統編查公司（綁定前顯示「找到公司：XXX」確認用）。此 RPC 只收 p_tax_id，
+   *  不走 this.rpc（那會多塞 p_line_user_id），直接呼叫。回 { ok, name? }。 */
+  async orgByTaxId(taxId: string): Promise<{ ok: boolean; name?: string }> {
+    const { data } = await supabase.rpc('liff_org_by_tax_id', { p_tax_id: taxId });
+    const d = data as any;
+    return { ok: !!d?.ok, name: d?.name };
   }
 
   /** 生效權限碼。liff_my_permissions 正式庫尚未建（實測 404），
@@ -117,6 +158,52 @@ export class Api {
     const { data } = await this.rpc('liff_get_my_comp_time_balance');
     return data && typeof data === 'object' ? data : null;
   }
+  /** 我的請假單（給餘額計算用：算已休/簽核中）。 */
+  async leaveRequests(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_leave_requests');
+    return rows(data);
+  }
+  /** 公司福利加給政策（給餘額計算用：法定 + 加給天數）。 */
+  async benefitPolicies(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_benefit_policies');
+    return rows(data);
+  }
+  /** 送出請假單，回傳真 id（附件要靠它寫回）。對齊 LIFF：insData?.id。 */
+  async insertLeaveRequest(args: Row): Promise<{ id: number | null; error: string | null }> {
+    const { data, error } = await this.rpc('liff_insert_leave_request', args);
+    if (error) return { id: null, error: (error as any).message ?? '送出失敗' };
+    if (data && typeof data === 'object' && (data as any).ok === false) {
+      return { id: null, error: String((data as any).error ?? '送出失敗') };
+    }
+    const id =
+      data && typeof data === 'object'
+        ? Number((data as any).id ?? (data as any).leave_id) || null
+        : typeof data === 'number'
+          ? data
+          : null;
+    return { id, error: null };
+  }
+  /** 上傳請假附件到 storage(leave-attachments)並寫回單據。對齊 LIFF uploadAttachments。 */
+  async uploadLeaveAttachments(empId: number, leaveId: number, files: Attachment[]): Promise<void> {
+    if (!files.length || !leaveId) return;
+    const urls: string[] = [];
+    for (const f of files) {
+      const safe = (f.name || 'file').replace(/[/\\?#%]+/g, '_').replace(/\s+/g, '_');
+      const path = `emp-${empId}/${leaveId}-${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from('leave-attachments').upload(path, b64ToBytes(f.base64), {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: f.mime || 'image/jpeg',
+      });
+      if (!error) {
+        const { data } = supabase.storage.from('leave-attachments').getPublicUrl(path);
+        if (data?.publicUrl) urls.push(data.publicUrl);
+      }
+    }
+    if (urls.length) {
+      await this.rpc('liff_set_leave_attachments', { p_id: leaveId, p_urls: urls });
+    }
+  }
 
   // ── 薪資 ────────────────────────────────────────────────────────────
   /** 薪資紀錄。回 { ok, records } 信封，不是裸陣列 —— 當陣列解會永遠空。 */
@@ -126,6 +213,21 @@ export class Api {
     });
     if (!data || data.ok !== true) return [];
     return rows(data.records);
+  }
+
+  /** 已發布薪資單（salary_records，每月一筆）。liff_get_my_payroll_records 是空的/舊表，
+   *  真正發給員工的薪資在這支（含 month / net_salary / 各加減項 / confirmed）。回裸陣列。 */
+  async salaryRecords(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_my_salary');
+    return rows(data);
+  }
+
+  /** 員工確認某月薪資無誤。回 { ok, confirmed_at?, error? }。 */
+  async confirmSalary(id: number): Promise<{ ok: boolean; confirmed_at?: string; error?: string }> {
+    const { data, error } = await this.rpc('liff_confirm_my_salary', { p_id: id });
+    if (error) return { ok: false, error: error.message };
+    const d = data as any;
+    return { ok: !!d?.ok, confirmed_at: d?.confirmed_at, error: d?.error };
   }
 
   // ── 我送出的單 ──────────────────────────────────────────────────────
@@ -147,6 +249,22 @@ export class Api {
   /** 我送出過的單。**回的是 11 桶物件，不是陣列** —— 當陣列解會永遠空、
    *  且不報錯。攤平並補 _type（簽核鏈用）/ _label（顯示用）。
    *  請假用假別當標題（過代碼表），其他桶用桶名。 */
+  // ── 通知匣 ──────────────────────────────────────────────────────────
+  /** App 通知清單（最新在前）。來源 app_notifications（hr-notify 落地）。 */
+  async notifications(limit = 50): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_notifications', { p_limit: limit });
+    return rows(data);
+  }
+  /** 未讀數（給 tab 紅點）。 */
+  async notificationUnread(): Promise<number> {
+    const { data } = await this.rpc('liff_notification_unread_count');
+    return typeof data === 'number' ? data : 0;
+  }
+  /** 標記已讀；不帶 id = 全部標已讀。 */
+  async markNotificationRead(id?: number): Promise<void> {
+    await this.rpc('liff_mark_notification_read', { p_id: id ?? null });
+  }
+
   async mySubmissions(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_my_submissions');
     if (Array.isArray(data)) return rows(data); // 舊版若回裸陣列仍相容
@@ -436,6 +554,25 @@ export class Api {
   async listEmployees(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_employees');
     return rows(data?.list);
+  }
+
+  /** 薪資密碼解鎖（對齊 LIFF）：預設密碼 = 身分證末四碼，或員工自設的 PIN。
+   *  驗證在後端 liff_card_my_salary_unlock，id_number 不離開伺服器。
+   *  回 { ok, error?('WRONG_PIN'|'PIN_NOT_SET'|'EMPLOYEE_NOT_FOUND') }。 */
+  async salaryUnlock(pin: string): Promise<{ ok: boolean; error?: string }> {
+    const { data, error } = await this.rpc('liff_card_my_salary_unlock', { p_pin: pin });
+    if (error) return { ok: false, error: error.message };
+    const d = data as any;
+    return { ok: !!d?.ok, error: d?.error };
+  }
+
+  /** 員工明細（主管查看，權限 nav.org.employees + 同組織）。不含財務/證件敏感欄位。
+   *  { ok, employee:{ employee_number, employment_type, status, join_date, gender,
+   *    nationality, phone, email, supervisor, emergency_name, emergency_phone, … } } */
+  async employeeDetail(id: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_employee_detail', { p_employee_id: id });
+    const d = data as any;
+    return d && d.ok && d.employee ? (d.employee as Row) : null;
   }
 
   /** 機構資訊。{ ok, name, address, tax_id, phone, logo_url } */

@@ -13,14 +13,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LangIconButton } from '@/components/lang-picker';
-import { useI18n } from '@/i18n';
-import { C, Gap, Radii } from '@/lib/theme';
+import { type I18n, useI18n } from '@/i18n';
+import { C, dimOf, Gap, Radii } from '@/lib/theme';
 
-// 共用元件 —— 沿用 Flutter kit.dart 的視覺語言：
-// 漸層軟卡、小標、藥丸鈕、狀態籤。
+// 共用元件 —— 對齊 LIFF 的視覺語言：深色卡、彩色狀態籤、青→藍漸層主鈕。
 //
 // 文字一律由呼叫端翻好再傳進來（title、label…）；只有元件自己產生的
-// 文字（簽核鏈的狀態、關卡名）在這裡翻。
+// 文字（簽核鏈的狀態、關卡名、停留時間）在這裡翻。
 
 export function SoftCard({
   children,
@@ -89,22 +88,36 @@ export function PillButton({
   busy?: boolean;
   disabled?: boolean;
 }) {
-  const bg = primary ? C.text : C.white;
   const fg = primary ? C.white : C.text;
+  const content = busy ? (
+    <ActivityIndicator color={fg} size="small" />
+  ) : (
+    <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
+  );
+  // 主鈕：LIFF 的 cyan→blue 漸層；次鈕：深色玻璃卡 + 邊框。
+  if (primary) {
+    return (
+      <Pressable
+        onPress={disabled || busy ? undefined : onPress}
+        style={({ pressed }) => [
+          { opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
+          expand && { alignSelf: 'stretch' },
+        ]}>
+        <LinearGradient colors={C.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.pill}>
+          {content}
+        </LinearGradient>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={disabled || busy ? undefined : onPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
+        { backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderStrong, opacity: disabled ? 0.5 : pressed ? 0.88 : 1 },
         expand && { alignSelf: 'stretch' },
-        !primary && { borderWidth: 1, borderColor: C.border },
       ]}>
-      {busy ? (
-        <ActivityIndicator color={fg} size="small" />
-      ) : (
-        <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
-      )}
+      {content}
     </Pressable>
   );
 }
@@ -184,7 +197,33 @@ export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string
   );
 }
 
-type Step = { label?: string; name?: string; status?: string; reject_reason?: string };
+type Step = { label?: string; name?: string; status?: string; reject_reason?: string; signed_at?: string | null };
+
+// 簽核人：name 為 '-' / 空 → 回空字串，由呼叫端顯示「未指定」（後端未到關或撈不到時會回 '-'）
+function cleanName(n?: string): string {
+  const s = String(n ?? '').trim();
+  return !s || s === '-' ? '' : s;
+}
+// 簽核時間 M/D HH:mm
+function fmtAt(iso?: string | null): string {
+  const d = new Date(String(iso ?? ''));
+  if (isNaN(d.getTime())) return '';
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// 停留時長（這一關簽核時間 − 上一關簽核時間）
+function stayLabel(steps: Step[], i: number, t: I18n['t']): string {
+  const cur = steps[i]?.signed_at, prev = steps[i - 1]?.signed_at;
+  if (!cur || !prev) return '';
+  const ms = new Date(String(cur)).getTime() - new Date(String(prev)).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return t('{n} 分', { n: min });
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return t('{n} 小時', { n: hr });
+  const day = Math.floor(hr / 24);
+  return hr % 24 ? `${t('{n} 天', { n: day })} ${t('{n} 小時', { n: hr % 24 })}` : t('{n} 天', { n: day });
+}
 
 /** 簽核鏈時間軸。status 是英文代碼：completed/current/rejected/pending。 */
 export function ChainTimeline({ steps }: { steps: Step[] }) {
@@ -220,7 +259,13 @@ export function ChainTimeline({ steps }: { steps: Step[] }) {
                 <View style={{ flex: 1 }} />
                 <Text style={{ fontSize: 12, fontWeight: '700', color: m.c }}>{t(m.label)}</Text>
               </View>
-              <Text style={styles.stepName}>{st.name ?? t('未指定')}</Text>
+              <Text style={styles.stepName}>{cleanName(st.name) || t('未指定')}</Text>
+              {st.signed_at ? (
+                <Text style={styles.stepTime}>
+                  {fmtAt(st.signed_at)}
+                  {stayLabel(steps, i, t) ? ` · ${t('停留 {d}', { d: stayLabel(steps, i, t) })}` : ''}
+                </Text>
+              ) : null}
               {st.reject_reason ? (
                 <Text style={styles.stepReason}>{t('退回原因：{reason}', { reason: st.reject_reason })}</Text>
               ) : null}
@@ -232,25 +277,14 @@ export function ChainTimeline({ steps }: { steps: Step[] }) {
   );
 }
 
-function dim(color: string): string {
-  switch (color) {
-    case C.accent:
-      return C.accentDim;
-    case C.danger:
-      return C.dangerDim;
-    case C.warning:
-      return C.warningDim;
-    case C.info:
-      return C.infoDim;
-    default:
-      return C.surfaceAlt;
-  }
-}
+const dim = dimOf;
 
 const styles = StyleSheet.create({
   card: {
     borderRadius: Radii.xl,
     marginBottom: Gap.lg,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   eyebrow: {
     fontSize: 12.5,
@@ -302,5 +336,6 @@ const styles = StyleSheet.create({
   line: { width: 2, flex: 1, backgroundColor: C.border, marginVertical: 3 },
   stepLabel: { fontSize: 14.5, fontWeight: '700', color: C.text },
   stepName: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
+  stepTime: { fontSize: 12, color: C.textMuted, marginTop: 2 },
   stepReason: { fontSize: 13, color: C.danger, marginTop: 4 },
 });

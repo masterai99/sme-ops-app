@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading } from '@/components/kit';
 import { useT } from '@/i18n';
@@ -77,8 +78,14 @@ function Row({ e }: { e: Record<string, any> }) {
   const t = useT();
   // 職稱、部門是後端的中文值，譯文在 strings/expo-data.ts；查不到就原樣顯示
   const meta = [e.position, e.dept].filter(Boolean).map((v) => t(String(v)));
+  const router = useRouter();
+  const go = () => router.push({
+    pathname: '/employee/[id]',
+    params: { id: String(e.id), name: String(e.name ?? ''), name_en: String(e.name_en ?? ''),
+      position: String(e.position ?? ''), dept: String(e.dept ?? ''), store: String(e.store ?? '') },
+  });
   return (
-    <View style={styles.row}>
+    <Pressable style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} onPress={go}>
       <View style={styles.avatar}>
         <Text style={{ fontSize: 16, fontWeight: '700', color: C.accent }}>{String(e.name ?? '?').slice(0, 1)}</Text>
       </View>
@@ -86,7 +93,8 @@ function Row({ e }: { e: Record<string, any> }) {
         <Text style={styles.name}>{String(e.name ?? '')}{e.name_en ? `　${e.name_en}` : ''}</Text>
         <Text style={styles.meta}>{meta.join('　·　') || '—'}</Text>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+    </Pressable>
   );
 }
 

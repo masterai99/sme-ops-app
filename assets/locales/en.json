@@ -1,5 +1,7 @@
 {
   "CFBundleDisplayName": "SME Ops HR",
   "NSLocationWhenInUseUsageDescription": "SME Ops HR checks your location only when you clock in or out, to confirm you are within the allowed range of your store.",
-  "NSFaceIDUsageDescription": "SME Ops HR uses Face ID to verify it's you before showing your payslip."
+  "NSFaceIDUsageDescription": "SME Ops HR uses Face ID to verify it's you before showing your payslip.",
+  "NSCameraUsageDescription": "SME Ops HR uses the camera only when you take a photo to attach as proof to a leave or expense request.",
+  "NSPhotoLibraryUsageDescription": "SME Ops HR opens your photos only when you choose an image to attach as proof to a leave or expense request."
 }

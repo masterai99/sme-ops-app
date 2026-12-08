@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PageHeader } from '@/components/kit';
 import { useT } from '@/i18n';
-import { useApi } from '@/lib/identity';
+import { useApi, useIdentity } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
@@ -69,6 +69,14 @@ export default function MoreScreen() {
 
   const has = (code?: string) => !code || (perms.data?.has(code) ?? false);
 
+  const { signOut } = useIdentity();
+  const confirmLogout = () => {
+    Alert.alert('登出', '登出後要重新用 LINE 登入才能使用。', [
+      { text: '取消', style: 'cancel' },
+      { text: '登出', style: 'destructive', onPress: () => { signOut(); } },
+    ]);
+  };
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
       <PageHeader eyebrow={t('你有權限的功能')} title={(me.data?.name as string) ?? t('我的')} />
@@ -87,6 +95,11 @@ export default function MoreScreen() {
             </View>
           );
         })}
+
+        <Pressable style={styles.logout} onPress={confirmLogout}>
+          <Ionicons name="log-out-outline" size={20} color={C.danger} />
+          <Text style={styles.logoutText}>登出</Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
@@ -125,4 +138,6 @@ const styles = StyleSheet.create({
   tileIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { fontSize: 16, fontWeight: '700', marginTop: 14 },
   soon: { position: 'absolute', top: 14, right: 14, fontSize: 10.5, fontWeight: '700', color: C.textMuted },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 28, paddingVertical: 14, borderRadius: Radii.lg, borderWidth: 1, borderColor: C.dangerDim, backgroundColor: C.dangerDim },
+  logoutText: { fontSize: 15, fontWeight: '700', color: C.danger },
 });

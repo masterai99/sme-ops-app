@@ -1,173 +1,122 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { EmptyState, InfoRow, Loading, PageHeader, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
-import { type I18n, useI18n } from '@/i18n';
+import { EmptyState, Loading, PageHeader, SectionLabel } from '@/components/kit';
 import { Row } from '@/lib/api';
 import { useApi } from '@/lib/identity';
-import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-// 待我處理 —— 把待簽核／待確認合併成一個收件匣，員工不必分流程 vs 簽核。
+// 通知 —— 原本只走 LINE 付費卡的員工通知，現在同步落地在這（免費）。
+// 來源：app_notifications（hr-notify 推播時一併寫入）。點一則 → 標已讀 + 跳到相關頁。
 export default function InboxScreen() {
   const api = useApi();
-  const me = useAsync(() => api.me(), []);
-  const pending = useAsync(() => api.listPending(), []);
   const router = useRouter();
-  const { t } = useI18n();
+  const notes = useAsync(() => api.notifications(80), []);
+  const [marking, setMarking] = useState(false);
 
-  const [rejectFor, setRejectFor] = useState<Row | null>(null);
-  const [reason, setReason] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const list = notes.data ?? [];
+  const unread = list.filter((n) => !n.read_at).length;
 
-  const empId = (me.data?.id as number) ?? undefined;
-
-  const approve = (item: Row) => {
-    Alert.alert(t('確認核准'), summary(item, t), [
-      { text: t('取消'), style: 'cancel' },
-      { text: t('核准'), onPress: () => run(item, true, null) },
-    ]);
-  };
-
-  const run = async (item: Row, ok: boolean, why: string | null) => {
-    const key = `${item._bucket}-${item.id}`;
-    setBusyId(key);
-    try {
-      const err = await api.decide(item, ok, why, empId);
-      if (err) Alert.alert(ok ? t('核准失敗') : t('退回失敗'), t(err));
-      else { pending.reload(); }
-    } finally {
-      setBusyId(null);
+  const open = async (n: Row) => {
+    if (!n.read_at) {
+      try { await api.markNotificationRead(Number(n.id)); notes.reload(); } catch { /* 標不到不影響跳頁 */ }
     }
+    const r = String(n.route ?? '');
+    if (r) router.push(r as never);
   };
 
-  const submitReject = () => {
-    const item = rejectFor;
-    if (!item || !reason.trim()) return;
-    setRejectFor(null);
-    const why = reason.trim();
-    setReason('');
-    run(item, false, why);
+  const markAll = async () => {
+    if (marking || unread === 0) return;
+    setMarking(true);
+    try { await api.markNotificationRead(); notes.reload(); } finally { setMarking(false); }
   };
-
-  const list = pending.data ?? [];
 
   return (
-    <>
-      <ScrollView
-        style={{ flex: 1, backgroundColor: C.bg }}
-        contentContainerStyle={{ paddingBottom: NAV_SPACE }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
-        <PageHeader eyebrow={t('待簽核、待確認都在這')} title={t('通知')} />
-        <View style={{ paddingHorizontal: 18 }}>
-          {pending.loading ? <Loading /> : list.length === 0 ? (
-            <>
-              <EmptyState title={t('沒有待你處理的事')} hint={t('有人送單給你簽核時會出現在這裡')} />
-              <View style={{ height: 8 }} />
-              <PillButton label={t('看我送出的單')} primary={false} expand onPress={() => router.push('/submissions')} />
-            </>
-          ) : (
-            <>
-              <SectionLabel>{t('待我處理')} · {t('{n} 件', { n: list.length })}</SectionLabel>
-              {list.map((item) => (
-                <PendingCard
-                  key={`${item._bucket}-${item.id}`}
-                  item={item}
-                  busy={busyId === `${item._bucket}-${item.id}`}
-                  onApprove={() => approve(item)}
-                  onReject={() => { setRejectFor(item); setReason(''); }}
-                />
-              ))}
-            </>
-          )}
-        </View>
-      </ScrollView>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      contentContainerStyle={{ paddingBottom: NAV_SPACE }}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => notes.reload()} tintColor={C.accent} />}>
+      <PageHeader eyebrow={unread > 0 ? `${unread} 則未讀` : 'LINE 收到的通知都會落在這'} title="通知" />
 
-      <Modal visible={!!rejectFor} transparent animationType="slide" onRequestClose={() => setRejectFor(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setRejectFor(null)}>
-          <Pressable style={styles.sheet}>
-            <Text style={styles.sheetTitle}>{t('退回')}</Text>
-            {rejectFor ? <Text style={styles.sheetSub}>{summary(rejectFor, t)}</Text> : null}
-            <TextInput
-              value={reason}
-              onChangeText={setReason}
-              placeholder={t('退回原因（必填，申請人會看到）')}
-              placeholderTextColor={C.textMuted}
-              multiline
-              style={styles.input}
-              autoFocus
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <View style={{ flex: 1 }}><PillButton label={t('取消')} primary={false} expand onPress={() => setRejectFor(null)} /></View>
-              <View style={{ flex: 1 }}><PillButton label={t('送出退回')} expand disabled={!reason.trim()} onPress={submitReject} /></View>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </>
+      <View style={{ paddingHorizontal: 18 }}>
+        {unread > 0 ? (
+          <View style={styles.head}>
+            <SectionLabel>最新通知</SectionLabel>
+            <Pressable onPress={markAll} hitSlop={8}>
+              <Text style={styles.markAll}>{marking ? '處理中…' : '全部標已讀'}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {notes.loading ? <Loading /> : list.length === 0 ? (
+          <EmptyState title="目前沒有通知" hint="審核結果、被指派的工作、到期提醒等會出現在這裡" />
+        ) : (
+          list.map((n) => <NoteCard key={String(n.id)} n={n} onPress={() => open(n)} />)
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
-function PendingCard({ item, busy, onApprove, onReject }: { item: Row; busy: boolean; onApprove: () => void; onReject: () => void }) {
-  const { t, tOr } = useI18n();
-  const applicant = item.employee ?? item.applicant_name ?? item.name ?? t('未知申請人');
-  const kind = tOr(item._label);
+function NoteCard({ n, onPress }: { n: Row; onPress: () => void }) {
+  const unread = !n.read_at;
+  const { icon, color } = iconFor(String(n.type ?? ''));
+  const title = String(n.title ?? '通知');
+  const hasRoute = !!String(n.route ?? '');
   return (
-    <SoftCard colors={C.sandCard}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <StatusChip label={kind} color={C.warning} />
-        <View style={{ flex: 1 }} />
-        <Text style={styles.waiting}>{waited(item, t)}</Text>
+    <Pressable
+      onPress={onPress}
+      style={[styles.card, { backgroundColor: unread ? C.accentDim : C.surface, borderColor: unread ? C.accent + '40' : C.border }]}>
+      <View style={[styles.iconBox, { backgroundColor: color + '1A', borderColor: color + '40' }]}>
+        <Ionicons name={icon} size={18} color={color} />
       </View>
-      <Text style={styles.applicant}>{applicant} · {kind}</Text>
-      <View style={{ marginTop: 8 }}>{fields(item, t)}</View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        <View style={{ flex: 1 }}><PillButton label={t('核准')} expand busy={busy} onPress={onApprove} /></View>
-        <View style={{ flex: 1 }}><PillButton label={t('退回')} primary={false} expand onPress={onReject} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.title, { fontWeight: unread ? '800' : '600' }]} numberOfLines={2}>{title}</Text>
+        <Text style={styles.when}>{whenLabel(n.created_at)}</Text>
       </View>
-    </SoftCard>
+      {unread ? <View style={styles.dot} /> : null}
+      {hasRoute ? <Ionicons name="chevron-forward" size={18} color={C.textMuted} /> : null}
+    </Pressable>
   );
 }
 
-// 欄位標籤（中文鍵，顯示時才翻）
-const LABELS: Record<string, string> = {
-  type: '類別', leave_type: '假別', start_date: '開始', end_date: '結束', date: '日期',
-  start_time: '起', end_time: '迄', hours: '時數', days: '天數', reason: '事由',
-  store: '門市', correction_time: '補正時間', planned_resign_date: '預計離職', effective_date: '生效日',
-};
-
-function fields(item: Row, t: I18n['t']) {
-  const out: React.ReactElement[] = [];
-  for (const [k, label] of Object.entries(LABELS)) {
-    let v = item[k];
-    if (v == null || String(v).trim() === '' || String(v) === '0') continue;
-    if (k === 'type' || k === 'leave_type') v = t(leaveTypeName(v));
-    out.push(<InfoRow key={k} label={t(label)} value={String(v)} />);
-  }
-  return out.length ? out : <Text style={{ fontSize: 14, color: C.textSecondary }}>{t('（無其他欄位）')}</Text>;
+function iconFor(type: string): { icon: any; color: string } {
+  if (/approved|paid|published|completed|settled/.test(type)) return { icon: 'checkmark-circle', color: C.green };
+  if (/rejected/.test(type)) return { icon: 'close-circle', color: C.danger };
+  if (/assigned|pending|todo|submitted|requested|mentioned/.test(type)) return { icon: 'document-text', color: C.orange };
+  if (/expiry|reminder|late|missed/.test(type)) return { icon: 'alert-circle', color: C.orange };
+  if (/leave/.test(type)) return { icon: 'calendar', color: C.blue };
+  if (/ot_|overtime/.test(type)) return { icon: 'time', color: C.orange };
+  return { icon: 'notifications', color: C.accent };
 }
 
-function summary(item: Row, t: I18n['t']): string {
-  const applicant = item.employee ?? item.applicant_name ?? t('未知申請人');
-  return t('{who} 的{kind}', { who: String(applicant), kind: t(String(item._label ?? '')) });
-}
-function waited(item: Row, t: I18n['t']): string {
-  const ts = item.created_at ?? item.start_date ?? item.date;
-  if (!ts) return '';
-  const d = new Date(String(ts));
+function whenLabel(v: unknown): string {
+  const s = String(v ?? '');
+  const d = new Date(s);
   if (isNaN(d.getTime())) return '';
-  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-  return days >= 1 ? t('已等 {n} 天', { n: days }) : t('剛送出');
+  const diff = Date.now() - d.getTime();
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return '剛剛';
+  if (min < 60) return `${min} 分鐘前`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} 小時前`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return `${day} 天前`;
+  return s.slice(5, 16).replace('T', ' ').replace(/-/g, '/');
 }
 
 const styles = StyleSheet.create({
-  waiting: { fontSize: 12.5, color: C.textMuted },
-  applicant: { fontSize: 17, fontWeight: '700', color: C.text, marginTop: 10 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.surface, margin: 12, borderRadius: 22, padding: 20 },
-  sheetTitle: { fontSize: 18, fontWeight: '700', color: C.text },
-  sheetSub: { fontSize: 14, color: C.textSecondary, marginTop: 6 },
-  input: { marginTop: 14, borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 14, fontSize: 15, color: C.text, minHeight: 90, textAlignVertical: 'top' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  markAll: { fontSize: 13, fontWeight: '700', color: C.accent },
+  card: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    padding: 14, borderRadius: 14, marginBottom: 10, borderWidth: 1,
+  },
+  iconBox: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  title: { fontSize: 14.5, color: C.text, lineHeight: 20 },
+  when: { fontSize: 12, color: C.textMuted, marginTop: 3 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.accent },
 });

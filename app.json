@@ -87,6 +87,13 @@
         {
           "faceIDPermission": "查看薪資單前使用 Face ID 驗證是您本人，保護您的薪資資料。"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "需要存取相簿，以附上請假／報帳等證明文件",
+          "cameraPermission": "需要使用相機拍照，以附上請假／報帳等證明文件"
+        }
       ]
     ],
     "experiments": {
