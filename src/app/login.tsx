@@ -34,6 +34,22 @@ export default function LoginScreen() {
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [bindName, setBindName] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [taxId, setTaxId] = useState('');       // 公司統編（8 碼）
+  const [orgName, setOrgName] = useState<string | null>(null); // 查到的公司名
+  const [orgChecking, setOrgChecking] = useState(false);
+
+  // 統編滿 8 碼 → 查公司名給使用者確認沒打錯
+  const onTaxId = (t: string) => {
+    const v = t.replace(/[^0-9]/g, '').slice(0, 8);
+    setTaxId(v);
+    setOrgName(null);
+    if (v.length === 8) {
+      setOrgChecking(true);
+      new Api(pendingId ?? '').orgByTaxId(v)
+        .then((r) => setOrgName(r.ok ? (r.name ?? '') : ''))
+        .finally(() => setOrgChecking(false));
+    }
+  };
 
   const enter = async (userId: string, displayName?: string | null) => {
     // LINE 認得 ≠ 公司認得。查得到員工才算登入；查不到就進自助綁定。
@@ -104,11 +120,12 @@ export default function LoginScreen() {
   const doBind = async (name: string) => {
     const nm = name.trim();
     if (!pendingId || !nm || busyRef.current) return;
+    if (taxId.length !== 8) { setError('請輸入 8 碼公司統編'); return; }
     busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      const r = await new Api(pendingId).bindByName(nm, pendingName);
+      const r = await new Api(pendingId).bindByName(nm, pendingName, taxId);
       if (r.ok) {
         await signIn(pendingId, (r.name as string) ?? pendingName ?? null);
         router.replace('/(tabs)');
@@ -117,9 +134,12 @@ export default function LoginScreen() {
       if (r.error === 'MULTIPLE') {
         setCandidates(Array.isArray(r.candidates) ? (r.candidates as Candidate[]) : []);
         setError('找到多位同名員工，請點選你本人：');
+      } else if (r.error === 'ORG_NOT_FOUND') {
+        setCandidates([]);
+        setError('查不到這個統編的公司，請確認公司統編是否正確。');
       } else if (r.error === 'NOT_FOUND') {
         setCandidates([]);
-        setError(`查不到在職員工「${nm}」。\n請確認姓名是否正確，或聯絡人資協助。`);
+        setError(`這家公司查不到在職員工「${nm}」。\n請確認姓名是否正確，或聯絡人資協助。`);
       } else if (r.error === 'NAME_REQUIRED') {
         setError('請輸入你的姓名');
       } else {
@@ -138,6 +158,8 @@ export default function LoginScreen() {
     setCandidates([]);
     setError(null);
     setDetail(null);
+    setTaxId('');
+    setOrgName(null);
   };
 
   const binding = pendingId != null;
@@ -157,14 +179,29 @@ export default function LoginScreen() {
 
       {binding ? (
         <>
-          <Text style={styles.bindHint}>第一次使用 —— 輸入你的姓名完成綁定，之後用這個 LINE 就能直接登入。</Text>
+          <Text style={styles.bindHint}>第一次使用 —— 輸入公司統編 + 你的姓名完成綁定，之後用這個 LINE 就能直接登入。</Text>
+          <TextInput
+            value={taxId}
+            onChangeText={onTaxId}
+            placeholder="公司統編（8 碼）"
+            placeholderTextColor={C.textMuted}
+            keyboardType="number-pad"
+            maxLength={8}
+            style={styles.input}
+            autoFocus
+          />
+          {taxId.length === 8 ? (
+            orgChecking ? <Text style={styles.orgChecking}>查詢公司中…</Text>
+              : orgName ? <Text style={styles.orgFound}>✓ 公司：{orgName}</Text>
+              : <Text style={styles.orgMiss}>查不到這個統編的公司</Text>
+          ) : null}
+          <View style={{ height: 10 }} />
           <TextInput
             value={bindName}
             onChangeText={setBindName}
             placeholder="你的姓名（例：洪伯嘉）"
             placeholderTextColor={C.textMuted}
             style={styles.input}
-            autoFocus
           />
           <Pressable
             onPress={() => doBind(bindName)}
@@ -265,6 +302,9 @@ const styles = StyleSheet.create({
   lineBtnText: { fontSize: 18, fontWeight: '800', color: '#fff' },
   hint: { fontSize: 13, color: C.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 20 },
   bindHint: { fontSize: 14, color: C.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 21 },
+  orgChecking: { fontSize: 12.5, color: C.textMuted, marginTop: 7, marginLeft: 4 },
+  orgFound: { fontSize: 13, color: C.green, fontWeight: '700', marginTop: 7, marginLeft: 4 },
+  orgMiss: { fontSize: 13, color: C.danger, fontWeight: '600', marginTop: 7, marginLeft: 4 },
   primaryBtn: { height: 52, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   primaryBtnText: { fontSize: 17, fontWeight: '800', color: C.white },
   candidate: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, marginBottom: 8 },

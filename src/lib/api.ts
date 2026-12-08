@@ -52,10 +52,20 @@ export class Api {
   /** 自助綁定：以這個 line_user_id + 姓名配對在職員工並綁定（取代官方帳號 /註冊）。
    *  回 { ok, employee_id?, name?, already?, error?('NOT_FOUND'|'MULTIPLE'|'NAME_REQUIRED'), candidates? }。
    *  用法：new Api(候選 line_user_id).bindByName(姓名) —— 綁定前還沒登入，身分帶在建構子。 */
-  async bindByName(name: string, displayName?: string | null): Promise<Row> {
-    const { data, error } = await this.rpc('liff_bind_by_name', { p_name: name, p_display_name: displayName ?? null });
+  async bindByName(name: string, displayName?: string | null, taxId?: string | null): Promise<Row> {
+    const { data, error } = await this.rpc('liff_bind_by_name', {
+      p_name: name, p_display_name: displayName ?? null, p_tax_id: taxId ?? null,
+    });
     if (error) return { ok: false, error: error.message ?? 'RPC_ERROR' };
     return data && typeof data === 'object' ? (data as Row) : { ok: false, error: 'UNKNOWN' };
+  }
+
+  /** 用統編查公司（綁定前顯示「找到公司：XXX」確認用）。此 RPC 只收 p_tax_id，
+   *  不走 this.rpc（那會多塞 p_line_user_id），直接呼叫。回 { ok, name? }。 */
+  async orgByTaxId(taxId: string): Promise<{ ok: boolean; name?: string }> {
+    const { data } = await supabase.rpc('liff_org_by_tax_id', { p_tax_id: taxId });
+    const d = data as any;
+    return { ok: !!d?.ok, name: d?.name };
   }
 
   /** 生效權限碼。liff_my_permissions 正式庫尚未建（實測 404），
