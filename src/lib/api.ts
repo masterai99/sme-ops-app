@@ -531,6 +531,15 @@ export class Api {
     return rows(data?.list);
   }
 
+  /** 員工明細（主管查看，權限 nav.org.employees + 同組織）。不含財務/證件敏感欄位。
+   *  { ok, employee:{ employee_number, employment_type, status, join_date, gender,
+   *    nationality, phone, email, supervisor, emergency_name, emergency_phone, … } } */
+  async employeeDetail(id: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_employee_detail', { p_employee_id: id });
+    const d = data as any;
+    return d && d.ok && d.employee ? (d.employee as Row) : null;
+  }
+
   /** 機構資訊。{ ok, name, address, tax_id, phone, logo_url } */
   async orgInfo(): Promise<Row | null> {
     const { data } = await this.rpc('liff_get_org_info');
