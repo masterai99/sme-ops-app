@@ -199,7 +199,7 @@ export default function LoginScreen() {
           <TextInput
             value={bindName}
             onChangeText={setBindName}
-            placeholder="你的姓名（例：洪伯嘉）"
+            placeholder="你的姓名（與公司名冊相同）"
             placeholderTextColor={C.textMuted}
             style={styles.input}
           />
