@@ -531,6 +531,16 @@ export class Api {
     return rows(data?.list);
   }
 
+  /** 薪資密碼解鎖（對齊 LIFF）：預設密碼 = 身分證末四碼，或員工自設的 PIN。
+   *  驗證在後端 liff_card_my_salary_unlock，id_number 不離開伺服器。
+   *  回 { ok, error?('WRONG_PIN'|'PIN_NOT_SET'|'EMPLOYEE_NOT_FOUND') }。 */
+  async salaryUnlock(pin: string): Promise<{ ok: boolean; error?: string }> {
+    const { data, error } = await this.rpc('liff_card_my_salary_unlock', { p_pin: pin });
+    if (error) return { ok: false, error: error.message };
+    const d = data as any;
+    return { ok: !!d?.ok, error: d?.error };
+  }
+
   /** 員工明細（主管查看，權限 nav.org.employees + 同組織）。不含財務/證件敏感欄位。
    *  { ok, employee:{ employee_number, employment_type, status, join_date, gender,
    *    nationality, phone, email, supervisor, emergency_name, emergency_phone, … } } */

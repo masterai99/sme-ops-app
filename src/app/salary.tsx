@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import { BackHeader, EmptyState, Loading, PillButton, SoftCard, StatusChip } from '@/components/kit';
@@ -10,10 +10,29 @@ import { useAsync } from '@/lib/useAsync';
 // 薪資袋。進來先鎖，通過生物辨識/螢幕鎖才顯示 —— 取代 LIFF 的數字密碼。
 // 沒有鎖的手機給一條「仍要查看」的出路，否則那人永遠看不到自己的薪資。
 export default function SalaryScreen() {
+  const api = useApi();
   const [unlocked, setUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [noLock, setNoLock] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+
+  // 密碼解鎖（身分證末四碼，對齊 LIFF）—— 驗證在後端，身分證不離開伺服器。
+  const doPinUnlock = async () => {
+    if (pinBusy || pin.length < 4) return;
+    setPinBusy(true); setMsg(null);
+    try {
+      const r = await api.salaryUnlock(pin);
+      if (r.ok) setUnlocked(true);
+      else {
+        setMsg(r.error === 'WRONG_PIN' ? '密碼錯誤，請再試一次。'
+          : r.error === 'PIN_NOT_SET' ? '尚未設定密碼、也查無身分證資料，請聯絡人資。'
+          : '驗證失敗，請再試一次。');
+        setPin('');
+      }
+    } finally { setPinBusy(false); }
+  };
 
   const unlock = async () => {
     if (busy) return;
@@ -62,6 +81,25 @@ export default function SalaryScreen() {
               <Text style={styles.hint}>建議先到系統設定加上螢幕鎖，手機遺失時才保護得了。</Text>
             </>
           ) : null}
+
+          {/* 密碼解鎖（身分證末四碼，對齊 LIFF）*/}
+          <View style={styles.pinBox}>
+            <Text style={styles.pinLabel}>或用密碼解鎖</Text>
+            <Text style={styles.pinHint}>預設為身分證末四碼（如有自設 PIN 則用 PIN）</Text>
+            <TextInput
+              value={pin}
+              onChangeText={(t) => setPin(t.replace(/[^0-9]/g, '').slice(0, 6))}
+              placeholder="輸入密碼"
+              placeholderTextColor={C.textMuted}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              style={styles.pinInput}
+              onSubmitEditing={doPinUnlock}
+            />
+            <View style={{ height: 10 }} />
+            <PillButton label={pinBusy ? '驗證中…' : '密碼解鎖'} expand busy={pinBusy} disabled={pin.length < 4} onPress={doPinUnlock} />
+          </View>
         </ScrollView>
       )}
     </View>
@@ -169,6 +207,10 @@ const styles = StyleSheet.create({
   warn: { backgroundColor: C.warningDim, borderRadius: 16, padding: 14, marginTop: 22 },
   warnText: { fontSize: 13.5, color: C.warning, lineHeight: 20 },
   hint: { fontSize: 12, color: C.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 18 },
+  pinBox: { marginTop: 28, paddingTop: 22, borderTopWidth: 1, borderTopColor: C.border },
+  pinLabel: { fontSize: 14, fontWeight: '700', color: C.textSecondary, textAlign: 'center' },
+  pinHint: { fontSize: 12, color: C.textMuted, textAlign: 'center', marginTop: 5, marginBottom: 14 },
+  pinInput: { height: 50, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingHorizontal: 16, fontSize: 18, letterSpacing: 6, textAlign: 'center', color: C.text },
   period: { fontSize: 13.5, fontWeight: '600', color: C.textMuted },
   net: { fontSize: 27, fontWeight: '800', color: C.text, letterSpacing: -1, marginTop: 6 },
   divider: { height: 1, backgroundColor: C.border, marginVertical: 12 },
