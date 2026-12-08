@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BackHeader, EmptyState, Loading, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
+import { BackHeader, EmptyState, Loading, PillButton, SoftCard, StatusChip } from '@/components/kit';
 import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -9,12 +9,11 @@ import {
   Loading,
   PillButton,
   SoftCard,
-  StatusChip,
 } from '@/components/kit';
 import { useI18n } from '@/i18n';
 import { Api } from '@/lib/api';
 import { useApi } from '@/lib/identity';
-import { C, Gap, NAV_SPACE } from '@/lib/theme';
+import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 function hhmm(v: unknown): string | null {

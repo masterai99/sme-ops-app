@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { BackHeader, EmptyState, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
 import { useT } from '@/i18n';
@@ -53,4 +53,3 @@ function value(it: Record<string, any>): string {
   return '';
 }
 
-const styles = StyleSheet.create({});

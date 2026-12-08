@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackHeader, EmptyState, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
 import { useI18n } from '@/i18n';
 import { useApi } from '@/lib/identity';
-import { C, NAV_SPACE, Radii } from '@/lib/theme';
+import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
 // 月曆週一起始：欄位依序對應 Date#getDay() 的 1…6, 0

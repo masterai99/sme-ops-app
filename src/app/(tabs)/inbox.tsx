@@ -5,7 +5,7 @@ import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, 
 import { EmptyState, InfoRow, Loading, PageHeader, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
 import { type I18n, useI18n } from '@/i18n';
 import { Row } from '@/lib/api';
-import { useApi, useIdentity } from '@/lib/identity';
+import { useApi } from '@/lib/identity';
 import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
