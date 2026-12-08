@@ -10,24 +10,6 @@ import { C, Radii } from '@/lib/theme';
 // 每個語言用它自己的寫法列出。圖示用通用的 translate 符號而不是國旗 ——
 // 在台的越南、泰國同事選的是語言不是國籍。
 
-/** 小型語言按鈕：翻譯圖示 + 目前語言，點了開選單。 */
-export function LangButton() {
-  const { lang } = useLang();
-  const [open, setOpen] = useState(false);
-  const current = LANGS.find((l) => l.code === lang)!;
-  return (
-    <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.button, { opacity: pressed ? 0.85 : 1 }]}>
-        <Ionicons name="language-outline" size={18} color={C.textSecondary} />
-        <Text style={styles.buttonText}>{current.nativeName}</Text>
-      </Pressable>
-      <LangSheet visible={open} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
 /** 頁首右上角的圓形翻譯鈕：只有圖示，點了開同一個語言選單。 */
 export function LangIconButton() {
   const { t } = useI18n();
@@ -81,19 +63,6 @@ function LangSheet({ visible, onClose }: { visible: boolean; onClose: () => void
 }
 
 const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.surface,
-  },
-  buttonText: { fontSize: 14, fontWeight: '600', color: C.text },
   iconButton: {
     width: 40,
     height: 40,

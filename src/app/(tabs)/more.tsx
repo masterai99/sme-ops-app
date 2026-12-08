@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PageHeader } from '@/components/kit';
-import { LangButton } from '@/components/lang-picker';
 import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE, Radii } from '@/lib/theme';
@@ -74,9 +73,6 @@ export default function MoreScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
       <PageHeader eyebrow={t('你有權限的功能')} title={(me.data?.name as string) ?? t('我的')} />
       <View style={{ paddingHorizontal: 18 }}>
-        <View style={{ marginTop: 10 }}>
-          <LangButton />
-        </View>
         {CATALOG.map((sec) => {
           const visible = sec.items.filter((e) => has(e.code));
           if (!visible.length) return null;
