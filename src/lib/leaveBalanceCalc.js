@@ -183,8 +183,16 @@ export function computeAllBalances({ joinDate, leaveRequests = [], benefitExtras
     .filter(r => r.type === type && new Date(r.start_date) >= calRange.start && new Date(r.start_date) < calRange.end)
     .reduce((s, r) => s + (r.hours != null ? Number(r.hours) : (Number(r.days) || 0) * 8), 0)
 
+  // 未生效：leave_balances 的 period_start 標了就用；沒標(週期還沒產生 leave_balances 列)
+  // 則看「到職週年可休區間起日」是否還在未來 — 對齊 web 假勤明細(洪伯嘉特休 2026/12/22 才生效)。
+  const annualNotStarted = !!(annualDB?.notStarted) || !!(annualRange && annualRange.start > new Date())
+  const _fmtYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const annualEffectiveFrom = annualNotStarted
+    ? (annualDB?.periodStart || (annualRange ? _fmtYmd(annualRange.start) : null))
+    : null
+
   return [
-    { label: '特休', total: annualTotal, used: annualUsed, extra: annualExtraDisplay, isHours: annualIsHours, pending: annualPending, notStarted: annualDB?.notStarted || false, effectiveFrom: annualDB?.notStarted ? annualDB.periodStart : null },
+    { label: '特休', total: annualTotal, used: annualUsed, extra: annualExtraDisplay, isHours: annualIsHours, pending: annualPending, notStarted: annualNotStarted, effectiveFrom: annualEffectiveFrom },
     // onDemand 假別（產假/陪產/產檢/育嬰）不灌進預設額度 — 不是每人每年固定有
     // 員工真要申請時 Leave.jsx 的下拉選單仍可選到，LEAVE_INFO 上限仍可驗證
     ...Object.entries(LEAVE_LIMITS)
