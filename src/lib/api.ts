@@ -49,6 +49,15 @@ export class Api {
     return data && typeof data === 'object' ? data : null;
   }
 
+  /** 自助綁定：以這個 line_user_id + 姓名配對在職員工並綁定（取代官方帳號 /註冊）。
+   *  回 { ok, employee_id?, name?, already?, error?('NOT_FOUND'|'MULTIPLE'|'NAME_REQUIRED'), candidates? }。
+   *  用法：new Api(候選 line_user_id).bindByName(姓名) —— 綁定前還沒登入，身分帶在建構子。 */
+  async bindByName(name: string, displayName?: string | null): Promise<Row> {
+    const { data, error } = await this.rpc('liff_bind_by_name', { p_name: name, p_display_name: displayName ?? null });
+    if (error) return { ok: false, error: error.message ?? 'RPC_ERROR' };
+    return data && typeof data === 'object' ? (data as Row) : { ok: false, error: 'UNKNOWN' };
+  }
+
   /** 生效權限碼。liff_my_permissions 正式庫尚未建（實測 404），
    *  所以逐碼問 liff_has_permission(p_perm_code) 當 fallback。 */
   async permissions(codes: string[]): Promise<Set<string>> {

@@ -12,31 +12,45 @@ import { C } from '@/lib/theme';
 // LINE 品牌綠 —— 第三方登入鈕用品牌色是慣例，讓人一眼認出「這是 LINE 登入」。
 const LINE_GREEN = '#06C755';
 
-// 登入頁（對齊 Flutter login_page.dart）。走 LINE 原生登入取得 line_user_id，
-// 與現行 LIFF 用同一個 channel，既有員工綁定直接沿用、不必重綁。
+type Candidate = { id: number; name: string; name_en?: string | null; store?: string | null };
+
+// 登入頁（對齊 Flutter login_page.dart + 自助綁定）。
+// 流程：LINE 登入拿 line_user_id → me() 綁得到員工就進 App；綁不到 → 進「輸入姓名綁定」
+// （呼叫 liff_bind_by_name，配到一位就綁、多位讓你選），取代官方帳號 /註冊。
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signIn } = useIdentity();
 
-  const busyRef = useRef(false); // 擋連點（在第一個 await 前就擋）
+  const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [manualId, setManualId] = useState('');
 
-  // LINE 認得這個人 ≠ 公司認得。要再向後端確認綁得到員工才算登入成功，
-  // 否則會存進一個查無資料的身分，之後每頁空白卻說不出原因。
-  const bindToEmployee = async (userId: string, fallbackName?: string | null) => {
+  // 綁定模式：拿到 LINE 身分但還沒綁員工時進入
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingName, setPendingName] = useState<string | null>(null);
+  const [bindName, setBindName] = useState('');
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+
+  const enter = async (userId: string, displayName?: string | null) => {
+    // LINE 認得 ≠ 公司認得。查得到員工才算登入；查不到就進自助綁定。
     try {
       const me = await new Api(userId).me();
-      if (!me || me.id == null) {
-        setError('這個 LINE 帳號尚未綁定員工資料。\n請先完成綁定，或聯絡人資協助。');
+      if (me && me.id != null) {
+        await signIn(userId, (me.name as string) ?? displayName ?? null);
+        router.replace('/(tabs)');
         return;
       }
-      await signIn(userId, (me.name as string) ?? fallbackName ?? null);
-      router.replace('/(tabs)');
+      // 尚未綁定 → 進綁定模式
+      setPendingId(userId);
+      setPendingName(displayName ?? null);
+      setBindName(displayName ?? '');
+      setCandidates([]);
+      setError(null);
+      setDetail(null);
     } catch (e) {
       setError('無法確認員工資料，請確認網路連線後再試');
       setDetail(String(e));
@@ -53,7 +67,7 @@ export default function LoginScreen() {
       const r = await lineLogin();
       switch (r.kind) {
         case 'cancelled':
-          return; // 使用者自己取消，不跳紅字
+          return;
         case 'unavailable':
           setError('LINE 登入需要正式版 App（dev build）才能使用；\nExpo Go 收不到 LINE 原生登入。開發中請用下方手動登入。');
           return;
@@ -62,7 +76,7 @@ export default function LoginScreen() {
           setDetail(r.detail ?? null);
           return;
         case 'ok':
-          await bindToEmployee(r.userId, r.displayName);
+          await enter(r.userId, r.displayName);
           return;
       }
     } finally {
@@ -79,12 +93,54 @@ export default function LoginScreen() {
     setError(null);
     setDetail(null);
     try {
-      await bindToEmployee(uid);
+      await enter(uid);
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   };
+
+  // 自助綁定：以 pendingId 這個 line_user_id + 姓名綁員工
+  const doBind = async (name: string) => {
+    const nm = name.trim();
+    if (!pendingId || !nm || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await new Api(pendingId).bindByName(nm, pendingName);
+      if (r.ok) {
+        await signIn(pendingId, (r.name as string) ?? pendingName ?? null);
+        router.replace('/(tabs)');
+        return;
+      }
+      if (r.error === 'MULTIPLE') {
+        setCandidates(Array.isArray(r.candidates) ? (r.candidates as Candidate[]) : []);
+        setError('找到多位同名員工，請點選你本人：');
+      } else if (r.error === 'NOT_FOUND') {
+        setCandidates([]);
+        setError(`查不到在職員工「${nm}」。\n請確認姓名是否正確，或聯絡人資協助。`);
+      } else if (r.error === 'NAME_REQUIRED') {
+        setError('請輸入你的姓名');
+      } else {
+        setError('綁定失敗，請稍後再試');
+        setDetail(String(r.error ?? ''));
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const backToLogin = () => {
+    setPendingId(null);
+    setPendingName(null);
+    setCandidates([]);
+    setError(null);
+    setDetail(null);
+  };
+
+  const binding = pendingId != null;
 
   return (
     <ScrollView
@@ -92,67 +148,111 @@ export default function LoginScreen() {
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
       keyboardShouldPersistTaps="handled">
       <View style={styles.brandBox}>
-        <View style={styles.badge}><Ionicons name="id-card" size={34} color={C.accent} /></View>
+        <View style={styles.badge}><Ionicons name={binding ? 'link' : 'id-card'} size={34} color={C.accent} /></View>
         <Text style={styles.title}>SME Ops</Text>
-        <Text style={styles.subtitle}>員工行動工作站</Text>
+        <Text style={styles.subtitle}>{binding ? '綁定員工資料' : '員工行動工作站'}</Text>
       </View>
 
-      <View style={{ height: 36 }} />
+      <View style={{ height: 32 }} />
 
-      <Pressable
-        onPress={onLineSignIn}
-        disabled={busy}
-        style={({ pressed }) => [styles.lineBtn, { opacity: busy ? 0.7 : pressed ? 0.9 : 1 }]}>
-        {busy ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <>
-            <Ionicons name="chatbubble" size={20} color="#fff" />
-            <Text style={styles.lineBtnText}>使用 LINE 登入</Text>
-          </>
-        )}
-      </Pressable>
-
-      <Text style={styles.hint}>用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。</Text>
-
-      {error ? (
-        <View style={styles.errBox}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Ionicons name="alert-circle" size={20} color={C.danger} />
-            <Text style={styles.errText}>{error}</Text>
-          </View>
-          {detail ? (
-            <>
-              <Pressable onPress={() => setShowDetail((v) => !v)} hitSlop={6}>
-                <Text style={styles.detailToggle}>{showDetail ? '收合技術細節' : '顯示技術細節'}</Text>
-              </Pressable>
-              {showDetail ? <Text style={styles.detailText} selectable>{detail}</Text> : null}
-            </>
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* 開發模式：手動輸入身分（模擬器沒裝 LINE，靠這條驗後端串接）。
-          __DEV__ 在正式版會被編掉，不會流到員工手上。 */}
-      {__DEV__ ? (
-        <View style={styles.devBox}>
-          <View style={styles.divider} />
-          <Text style={styles.devLabel}>開發模式 · 手動輸入身分</Text>
+      {binding ? (
+        <>
+          <Text style={styles.bindHint}>第一次使用 —— 輸入你的姓名完成綁定，之後用這個 LINE 就能直接登入。</Text>
           <TextInput
-            value={manualId}
-            onChangeText={setManualId}
-            placeholder="LINE User ID（U 開頭 33 碼）"
+            value={bindName}
+            onChangeText={setBindName}
+            placeholder="你的姓名（例：洪伯嘉）"
             placeholderTextColor={C.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
             style={styles.input}
+            autoFocus
           />
-          <Pressable style={[styles.devBtn, { marginTop: 10 }]} onPress={() => onManual(manualId)}>
-            <Text style={styles.devBtnText}>以此身分登入</Text>
+          <Pressable
+            onPress={() => doBind(bindName)}
+            disabled={busy}
+            style={({ pressed }) => [styles.primaryBtn, { opacity: busy ? 0.7 : pressed ? 0.9 : 1 }]}>
+            {busy ? <ActivityIndicator color={C.white} /> : <Text style={styles.primaryBtnText}>綁定並登入</Text>}
           </Pressable>
-        </View>
-      ) : null}
+
+          {candidates.length > 0 ? (
+            <View style={{ marginTop: 16 }}>
+              {candidates.map((c) => (
+                <Pressable key={c.id} style={styles.candidate} onPress={() => doBind(c.name)}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.candidateName}>{c.name}{c.name_en ? `（${c.name_en}）` : ''}</Text>
+                    {c.store ? <Text style={styles.candidateSub}>{c.store}</Text> : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
+
+          <Pressable onPress={backToLogin} hitSlop={8} style={{ marginTop: 20, alignItems: 'center' }}>
+            <Text style={styles.backText}>← 換一個帳號登入</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <Pressable
+            onPress={onLineSignIn}
+            disabled={busy}
+            style={({ pressed }) => [styles.lineBtn, { opacity: busy ? 0.7 : pressed ? 0.9 : 1 }]}>
+            {busy ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="chatbubble" size={20} color="#fff" />
+                <Text style={styles.lineBtnText}>使用 LINE 登入</Text>
+              </>
+            )}
+          </Pressable>
+
+          <Text style={styles.hint}>用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。</Text>
+
+          {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
+
+          {__DEV__ ? (
+            <View style={styles.devBox}>
+              <View style={styles.divider} />
+              <Text style={styles.devLabel}>開發模式 · 手動輸入身分</Text>
+              <TextInput
+                value={manualId}
+                onChangeText={setManualId}
+                placeholder="LINE User ID（U 開頭 33 碼）"
+                placeholderTextColor={C.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+              />
+              <Pressable style={[styles.devBtn, { marginTop: 10 }]} onPress={() => onManual(manualId)}>
+                <Text style={styles.devBtnText}>以此身分登入</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </>
+      )}
     </ScrollView>
+  );
+}
+
+function ErrorBox({ message, detail, show, onToggle }: { message: string; detail: string | null; show: boolean; onToggle: () => void }) {
+  return (
+    <View style={styles.errBox}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Ionicons name="alert-circle" size={20} color={C.danger} />
+        <Text style={styles.errText}>{message}</Text>
+      </View>
+      {detail ? (
+        <>
+          <Pressable onPress={onToggle} hitSlop={6}>
+            <Text style={styles.detailToggle}>{show ? '收合技術細節' : '顯示技術細節'}</Text>
+          </Pressable>
+          {show ? <Text style={styles.detailText} selectable>{detail}</Text> : null}
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -164,7 +264,14 @@ const styles = StyleSheet.create({
   lineBtn: { height: 54, borderRadius: 14, backgroundColor: LINE_GREEN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   lineBtnText: { fontSize: 18, fontWeight: '800', color: '#fff' },
   hint: { fontSize: 13, color: C.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 20 },
-  errBox: { backgroundColor: C.dangerDim, borderRadius: 14, padding: 14, marginTop: 24 },
+  bindHint: { fontSize: 14, color: C.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 21 },
+  primaryBtn: { height: 52, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  primaryBtnText: { fontSize: 17, fontWeight: '800', color: C.white },
+  candidate: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, marginBottom: 8 },
+  candidateName: { fontSize: 15.5, fontWeight: '700', color: C.text },
+  candidateSub: { fontSize: 12.5, color: C.textMuted, marginTop: 2 },
+  backText: { fontSize: 14, color: C.accent, fontWeight: '600' },
+  errBox: { backgroundColor: C.dangerDim, borderRadius: 14, padding: 14, marginTop: 20 },
   errText: { flex: 1, fontSize: 14.5, color: C.text, lineHeight: 21 },
   detailToggle: { fontSize: 13, color: C.info, textDecorationLine: 'underline', marginTop: 10, marginLeft: 28 },
   detailText: { fontSize: 12, color: C.textSecondary, marginTop: 6, marginLeft: 28 },
