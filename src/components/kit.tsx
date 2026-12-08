@@ -181,7 +181,33 @@ export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string
   );
 }
 
-type Step = { label?: string; name?: string; status?: string; reject_reason?: string };
+type Step = { label?: string; name?: string; status?: string; reject_reason?: string; signed_at?: string | null };
+
+// 簽核人：name 為 '-' / 空 → 未指定（後端未到關或撈不到時會回 '-'）
+function cleanName(n?: string): string {
+  const s = String(n ?? '').trim();
+  return !s || s === '-' ? '未指定' : s;
+}
+// 簽核時間 M/D HH:mm
+function fmtAt(iso?: string | null): string {
+  const d = new Date(String(iso ?? ''));
+  if (isNaN(d.getTime())) return '';
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// 停留時長（這一關簽核時間 − 上一關簽核時間）
+function stayLabel(steps: Step[], i: number): string {
+  const cur = steps[i]?.signed_at, prev = steps[i - 1]?.signed_at;
+  if (!cur || !prev) return '';
+  const ms = new Date(String(cur)).getTime() - new Date(String(prev)).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return `${min} 分`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} 小時`;
+  const day = Math.floor(hr / 24);
+  return `${day} 天${hr % 24 ? ` ${hr % 24} 小時` : ''}`;
+}
 
 /** 簽核鏈時間軸。status 是英文代碼：completed/current/rejected/pending。 */
 export function ChainTimeline({ steps }: { steps: Step[] }) {
@@ -216,7 +242,10 @@ export function ChainTimeline({ steps }: { steps: Step[] }) {
                 <View style={{ flex: 1 }} />
                 <Text style={{ fontSize: 12, fontWeight: '700', color: m.c }}>{m.label}</Text>
               </View>
-              <Text style={styles.stepName}>{st.name ?? '未指定'}</Text>
+              <Text style={styles.stepName}>{cleanName(st.name)}</Text>
+              {st.signed_at ? (
+                <Text style={styles.stepTime}>{fmtAt(st.signed_at)}{stayLabel(steps, i) ? ` · 停留 ${stayLabel(steps, i)}` : ''}</Text>
+              ) : null}
               {st.reject_reason ? (
                 <Text style={styles.stepReason}>退回原因：{st.reject_reason}</Text>
               ) : null}
@@ -286,5 +315,6 @@ const styles = StyleSheet.create({
   line: { width: 2, flex: 1, backgroundColor: C.border, marginVertical: 3 },
   stepLabel: { fontSize: 14.5, fontWeight: '700', color: C.text },
   stepName: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
+  stepTime: { fontSize: 12, color: C.textMuted, marginTop: 2 },
   stepReason: { fontSize: 13, color: C.danger, marginTop: 4 },
 });

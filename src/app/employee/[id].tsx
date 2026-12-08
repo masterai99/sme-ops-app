@@ -1,19 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BackHeader, Eyebrow, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
-import { useApi } from '@/lib/identity';
+import { BackHeader, Eyebrow, InfoRow, SoftCard } from '@/components/kit';
 import { C, NAV_SPACE } from '@/lib/theme';
-import { useAsync } from '@/lib/useAsync';
 
-// 員工明細（主管查看）。資料來自員工清單帶過來的欄位 + 該員工的可打卡門市。
-// 查看用、不編輯；更完整的個資（到職日／聯絡方式等）之後補專屬 RPC。
+// 員工明細（主管查看）。資料來自員工清單帶過來的欄位。
+// 查看用、不編輯；更完整的個資（到職日／聯絡方式／身分別等）之後補專屬 RPC。
 export default function EmployeeDetailScreen() {
   const p = useLocalSearchParams<{ id?: string; name?: string; name_en?: string; position?: string; dept?: string; store?: string }>();
-  const api = useApi();
-  const empId = Number(p.id);
-
-  const stores = useAsync(() => (Number.isFinite(empId) ? api.clockStores(empId) : Promise.resolve([])), [empId]);
 
   const name = String(p.name ?? '');
   const nameEn = String(p.name_en ?? '');
@@ -46,22 +40,6 @@ export default function EmployeeDetailScreen() {
           <InfoRow label="員工編號" value={p.id ? `#${p.id}` : '—'} />
         </SoftCard>
 
-        {/* 可打卡門市 */}
-        <SectionLabel>可打卡門市</SectionLabel>
-        {stores.loading ? <Loading /> : (stores.data ?? []).length === 0 ? (
-          <SoftCard colors={C.plainCard}><Text style={styles.empty}>沒有指派的打卡門市。</Text></SoftCard>
-        ) : (
-          <SoftCard colors={C.plainCard}>
-            {(stores.data ?? []).map((s, i) => (
-              <InfoRow
-                key={String(s.id ?? i)}
-                label={String(s.name ?? '—')}
-                value={s.clock_radius ? `範圍 ${s.clock_radius}m` : ''}
-              />
-            ))}
-          </SoftCard>
-        )}
-
         <Text style={styles.foot}>更完整的個資（到職日、聯絡方式、身分別等）之後會補上。</Text>
       </View>
     </ScrollView>
@@ -74,6 +52,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '800', color: C.text },
   nameEn: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
   sub: { fontSize: 13, color: C.textMuted, marginTop: 4 },
-  empty: { fontSize: 13.5, color: C.textSecondary, lineHeight: 20 },
   foot: { fontSize: 12, color: C.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 18 },
 });
