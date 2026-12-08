@@ -16,15 +16,17 @@ import { Platform } from 'react-native';
 // - Android：Firebase 專案的 google-services.json + EAS 上傳 FCM V1 金鑰
 // - iOS：EAS 管的 APNs 金鑰（eas credentials）
 
-// App 開著時收到推播也照樣跳橫幅
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+// App 開著時收到推播也照樣跳橫幅。網頁版沒有推播（含伺服器端算繪），不設。
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 /**
  * 要推播權限並回傳 Expo push token。拿不到（模擬器、使用者拒絕）回 null；
