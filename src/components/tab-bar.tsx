@@ -1,6 +1,7 @@
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+// expo-router 58 的 Tabs 自帶 bottom-tabs 實作，型別要用它的，不是 @react-navigation 的
+import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,7 +31,8 @@ const PATHS: Record<string, string> = {
   more: '/more',
 };
 
-export function FloatingTabBar({ state }: BottomTabBarProps) {
+// 只用得到 state —— expo-router 的 Tabs 傳進來的 props 沒有 navigation
+export function FloatingTabBar({ state }: Pick<BottomTabBarProps, 'state'>) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
