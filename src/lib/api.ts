@@ -201,6 +201,13 @@ export class Api {
     return rows(data.records);
   }
 
+  /** 已發布薪資單（salary_records，每月一筆）。liff_get_my_payroll_records 是空的/舊表，
+   *  真正發給員工的薪資在這支（含 month / net_salary / 各加減項）。回裸陣列。 */
+  async salaryRecords(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_list_my_salary');
+    return rows(data);
+  }
+
   // ── 我送出的單 ──────────────────────────────────────────────────────
   /** 桶名 → [顯示名稱, liff_get_request_chain 吃的 type]。實測桶名。 */
   static readonly SUBMISSION_BUCKETS: Record<string, [string, string]> = {

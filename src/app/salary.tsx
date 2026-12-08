@@ -106,32 +106,33 @@ export default function SalaryScreen() {
   );
 }
 
+// 對齊 liff_list_my_salary（salary_records）的欄位
 const EARNINGS: [string, string][] = [
   ['base_salary', '本薪'],
-  ['overtime_pay', '加班費'],
-  ['attendance_bonus_earned', '全勤獎金'],
   ['role_allowance', '職務加給'],
   ['meal_allowance', '伙食津貼'],
   ['transport_allowance', '交通津貼'],
-  ['custom_allowances_total', '其他加給'],
+  ['overtime_pay', '加班費'],
+  ['attendance_bonus', '全勤獎金'],
+  ['bonus', '獎金'],
   ['unused_leave_payout', '特休未休折現'],
-  ['severance_amount', '資遣費'],
-  ['notice_wage', '預告工資'],
 ];
 const DEDUCTIONS: [string, string][] = [
-  ['leave_deduction', '請假扣款'],
+  ['labor_insurance', '勞保自付'],
+  ['health_insurance', '健保自付'],
+  ['income_tax', '所得稅'],
+  ['pension_self', '勞退自提'],
   ['late_deduction', '遲到扣款'],
-  ['labor_ins_employee', '勞保自付'],
-  ['health_ins_employee', '健保自付'],
-  ['legal_deduction_total', '法定扣款'],
+  ['absence_deduction', '缺勤扣款'],
+  ['other_deduction', '其他扣款'],
 ];
 
 function SalaryList() {
   const api = useApi();
-  const q = useAsync(() => api.payrollRecords(), []);
+  const q = useAsync(() => api.salaryRecords(), []);
   if (q.loading) return <Loading />;
-  const rows = [...(q.data ?? [])].sort((a, b) => String(b.pay_period).localeCompare(String(a.pay_period)));
-  if (!rows.length) return <EmptyState title="尚無薪資紀錄" hint="結算後會出現在這裡" />;
+  const rows = [...(q.data ?? [])].sort((a, b) => String(b.month).localeCompare(String(a.month)));
+  if (!rows.length) return <EmptyState title="尚無薪資紀錄" hint="薪資發布後會出現在這裡" />;
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: NAV_SPACE }}>
       {rows.map((r, i) => (
@@ -143,20 +144,25 @@ function SalaryList() {
 
 function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean }) {
   const [open, setOpen] = useState(!!open0);
-  const gross = num(r.gross_salary);
-  const totalDed = num(r.total_deductions);
-  const sumIn = EARNINGS.reduce((a, [k]) => a + num(r[k]), 0);
+  const customSum = Array.isArray(r.custom_allowances)
+    ? r.custom_allowances.reduce((a: number, c: any) => a + num(c?.amount ?? c?.value ?? c), 0) : 0;
+  const sumIn = EARNINGS.reduce((a, [k]) => a + num(r[k]), 0) + customSum;
   const sumOut = DEDUCTIONS.reduce((a, [k]) => a + num(r[k]), 0);
+  const net = num(r.net_salary);
+  // 實領以發布版為準；未列出的獎金/調整用殘差吸收，讓 應發−扣款 = 實領（對齊 LIFF）。
+  const extra = Math.round(net - sumIn + sumOut);
+  const gross = sumIn + Math.max(0, extra);
+  const totalDed = sumOut + Math.max(0, -extra);
 
   return (
     <SoftCard onPress={() => setOpen(!open)}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={styles.period}>{String(r.pay_period ?? '')}</Text>
-            {r.is_final_settlement === true ? <StatusChip label="離職結算" color={C.warning} /> : null}
+            <Text style={styles.period}>{String(r.month ?? '')}</Text>
+            {String(r.status) !== 'finalized' && !r.published_at ? <StatusChip label="未定版" color={C.warning} /> : null}
           </View>
-          <Text style={styles.net}>{money(r.net_salary)}</Text>
+          <Text style={styles.net}>{money(net)}</Text>
         </View>
         <Text style={{ fontSize: 20, color: C.textMuted }}>{open ? '▲' : '▼'}</Text>
       </View>
@@ -164,14 +170,15 @@ function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean })
         <View style={{ marginTop: 14 }}>
           <View style={styles.divider} />
           {EARNINGS.map(([k, label]) => <Row key={k} label={label} v={r[k]} />)}
-          <Row label="其他項目" v={gross - sumIn} />
+          {customSum !== 0 ? <Row label="其他加給" v={customSum} /> : null}
+          {extra > 0 ? <Row label="其他獎金／調整" v={extra} /> : null}
           <Row label="應發合計" v={gross} bold />
           <View style={{ height: 10 }} />
           {DEDUCTIONS.map(([k, label]) => <Row key={k} label={label} v={r[k]} minus />)}
-          <Row label="其他扣款" v={totalDed - sumOut} minus />
+          {extra < 0 ? <Row label="其他調整" v={-extra} minus /> : null}
           <Row label="扣款合計" v={totalDed} minus bold />
           <View style={styles.divider} />
-          <Row label="實發薪資" v={r.net_salary} bold big />
+          <Row label="實發薪資" v={net} bold big />
         </View>
       ) : null}
     </SoftCard>
