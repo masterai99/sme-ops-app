@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useT } from '@/i18n';
 import { Api } from '@/lib/api';
 import { useIdentity } from '@/lib/identity';
 import { lineLogin } from '@/lib/lineLogin';
@@ -18,6 +19,7 @@ type Candidate = { id: number; name: string; name_en?: string | null; store?: st
 // 流程：LINE 登入拿 line_user_id → me() 綁得到員工就進 App；綁不到 → 進「輸入姓名綁定」
 // （呼叫 liff_bind_by_name，配到一位就綁、多位讓你選），取代官方帳號 /註冊。
 export default function LoginScreen() {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signIn } = useIdentity();
@@ -39,8 +41,8 @@ export default function LoginScreen() {
   const [orgChecking, setOrgChecking] = useState(false);
 
   // 統編滿 8 碼 → 查公司名給使用者確認沒打錯
-  const onTaxId = (t: string) => {
-    const v = t.replace(/[^0-9]/g, '').slice(0, 8);
+  const onTaxId = (text: string) => {
+    const v = text.replace(/[^0-9]/g, '').slice(0, 8);
     setTaxId(v);
     setOrgName(null);
     if (v.length === 8) {
@@ -68,7 +70,7 @@ export default function LoginScreen() {
       setError(null);
       setDetail(null);
     } catch (e) {
-      setError('無法確認員工資料，請確認網路連線後再試');
+      setError(t('無法確認員工資料，請確認網路連線後再試'));
       setDetail(String(e));
     }
   };
@@ -85,10 +87,10 @@ export default function LoginScreen() {
         case 'cancelled':
           return;
         case 'unavailable':
-          setError('LINE 登入需要正式版 App（dev build）才能使用；\nExpo Go 收不到 LINE 原生登入。開發中請用下方手動登入。');
+          setError(t('LINE 登入需要正式版 App（dev build）才能使用；\nExpo Go 收不到 LINE 原生登入。開發中請用下方手動登入。'));
           return;
         case 'failed':
-          setError(r.message);
+          setError(t(r.message));
           setDetail(r.detail ?? null);
           return;
         case 'ok':
@@ -120,7 +122,7 @@ export default function LoginScreen() {
   const doBind = async (name: string) => {
     const nm = name.trim();
     if (!pendingId || !nm || busyRef.current) return;
-    if (taxId.length !== 8) { setError('請輸入 8 碼公司統編'); return; }
+    if (taxId.length !== 8) { setError(t('請輸入 8 碼公司統編')); return; }
     busyRef.current = true;
     setBusy(true);
     setError(null);
@@ -133,17 +135,17 @@ export default function LoginScreen() {
       }
       if (r.error === 'MULTIPLE') {
         setCandidates(Array.isArray(r.candidates) ? (r.candidates as Candidate[]) : []);
-        setError('找到多位同名員工，請點選你本人：');
+        setError(t('找到多位同名員工，請點選你本人：'));
       } else if (r.error === 'ORG_NOT_FOUND') {
         setCandidates([]);
-        setError('查不到這個統編的公司，請確認公司統編是否正確。');
+        setError(t('查不到這個統編的公司，請確認公司統編是否正確。'));
       } else if (r.error === 'NOT_FOUND') {
         setCandidates([]);
-        setError(`這家公司查不到在職員工「${nm}」。\n請確認姓名是否正確，或聯絡人資協助。`);
+        setError(t('這家公司查不到在職員工「{name}」。\n請確認姓名是否正確，或聯絡人資協助。', { name: nm }));
       } else if (r.error === 'NAME_REQUIRED') {
-        setError('請輸入你的姓名');
+        setError(t('請輸入你的姓名'));
       } else {
-        setError('綁定失敗，請稍後再試');
+        setError(t('綁定失敗，請稍後再試'));
         setDetail(String(r.error ?? ''));
       }
     } finally {
@@ -172,18 +174,18 @@ export default function LoginScreen() {
       <View style={styles.brandBox}>
         <View style={styles.badge}><Ionicons name={binding ? 'link' : 'id-card'} size={34} color={C.accent} /></View>
         <Text style={styles.title}>SME Ops</Text>
-        <Text style={styles.subtitle}>{binding ? '綁定員工資料' : '員工行動工作站'}</Text>
+        <Text style={styles.subtitle}>{binding ? t('綁定員工資料') : t('員工行動工作站')}</Text>
       </View>
 
       <View style={{ height: 32 }} />
 
       {binding ? (
         <>
-          <Text style={styles.bindHint}>第一次使用 —— 輸入公司統編 + 你的姓名完成綁定，之後用這個 LINE 就能直接登入。</Text>
+          <Text style={styles.bindHint}>{t('第一次使用 —— 輸入公司統編 + 你的姓名完成綁定，之後用這個 LINE 就能直接登入。')}</Text>
           <TextInput
             value={taxId}
             onChangeText={onTaxId}
-            placeholder="公司統編（8 碼）"
+            placeholder={t('公司統編（8 碼）')}
             placeholderTextColor={C.textMuted}
             keyboardType="number-pad"
             maxLength={8}
@@ -191,15 +193,15 @@ export default function LoginScreen() {
             autoFocus
           />
           {taxId.length === 8 ? (
-            orgChecking ? <Text style={styles.orgChecking}>查詢公司中…</Text>
-              : orgName ? <Text style={styles.orgFound}>✓ 公司：{orgName}</Text>
-              : <Text style={styles.orgMiss}>查不到這個統編的公司</Text>
+            orgChecking ? <Text style={styles.orgChecking}>{t('查詢公司中…')}</Text>
+              : orgName ? <Text style={styles.orgFound}>✓ {t('公司：{name}', { name: orgName })}</Text>
+              : <Text style={styles.orgMiss}>{t('查不到這個統編的公司')}</Text>
           ) : null}
           <View style={{ height: 10 }} />
           <TextInput
             value={bindName}
             onChangeText={setBindName}
-            placeholder="你的姓名（與公司名冊相同）"
+            placeholder={t('你的姓名（與公司名冊相同）')}
             placeholderTextColor={C.textMuted}
             style={styles.input}
           />
@@ -207,7 +209,7 @@ export default function LoginScreen() {
             onPress={() => doBind(bindName)}
             disabled={busy}
             style={({ pressed }) => [styles.primaryBtn, { opacity: busy ? 0.7 : pressed ? 0.9 : 1 }]}>
-            {busy ? <ActivityIndicator color={C.white} /> : <Text style={styles.primaryBtnText}>綁定並登入</Text>}
+            {busy ? <ActivityIndicator color={C.white} /> : <Text style={styles.primaryBtnText}>{t('綁定並登入')}</Text>}
           </Pressable>
 
           {candidates.length > 0 ? (
@@ -227,7 +229,7 @@ export default function LoginScreen() {
           {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
 
           <Pressable onPress={backToLogin} hitSlop={8} style={{ marginTop: 20, alignItems: 'center' }}>
-            <Text style={styles.backText}>← 換一個帳號登入</Text>
+            <Text style={styles.backText}>← {t('換一個帳號登入')}</Text>
           </Pressable>
         </>
       ) : (
@@ -241,30 +243,30 @@ export default function LoginScreen() {
             ) : (
               <>
                 <Ionicons name="chatbubble" size={20} color="#fff" />
-                <Text style={styles.lineBtnText}>使用 LINE 登入</Text>
+                <Text style={styles.lineBtnText}>{t('使用 LINE 登入')}</Text>
               </>
             )}
           </Pressable>
 
-          <Text style={styles.hint}>用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。</Text>
+          <Text style={styles.hint}>{t('用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。')}</Text>
 
           {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
 
           {__DEV__ ? (
             <View style={styles.devBox}>
               <View style={styles.divider} />
-              <Text style={styles.devLabel}>開發模式 · 手動輸入身分</Text>
+              <Text style={styles.devLabel}>{t('開發模式 · 手動輸入身分')}</Text>
               <TextInput
                 value={manualId}
                 onChangeText={setManualId}
-                placeholder="LINE User ID（U 開頭 33 碼）"
+                placeholder={t('LINE User ID（U 開頭 33 碼）')}
                 placeholderTextColor={C.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={styles.input}
               />
               <Pressable style={[styles.devBtn, { marginTop: 10 }]} onPress={() => onManual(manualId)}>
-                <Text style={styles.devBtnText}>以此身分登入</Text>
+                <Text style={styles.devBtnText}>{t('以此身分登入')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -275,6 +277,7 @@ export default function LoginScreen() {
 }
 
 function ErrorBox({ message, detail, show, onToggle }: { message: string; detail: string | null; show: boolean; onToggle: () => void }) {
+  const t = useT();
   return (
     <View style={styles.errBox}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -284,7 +287,7 @@ function ErrorBox({ message, detail, show, onToggle }: { message: string; detail
       {detail ? (
         <>
           <Pressable onPress={onToggle} hitSlop={6}>
-            <Text style={styles.detailToggle}>{show ? '收合技術細節' : '顯示技術細節'}</Text>
+            <Text style={styles.detailToggle}>{show ? t('收合技術細節') : t('顯示技術細節')}</Text>
           </Pressable>
           {show ? <Text style={styles.detailText} selectable>{detail}</Text> : null}
         </>

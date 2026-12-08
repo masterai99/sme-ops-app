@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 
 import { BackHeader, PillButton, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { trackEvent } from '@/lib/analytics';
 import { Attachment } from '@/lib/api';
 import { Field, FORM_DEFS, PROOF_REQUIRED_LEAVE } from '@/lib/formDefs';
@@ -29,6 +30,7 @@ export default function FormScreen() {
   const def = FORM_DEFS[id];
   const api = useApi();
   const router = useRouter();
+  const t = useT();
   const me = useAsync(() => api.me(), []);
 
   const today = ymd(new Date());
@@ -48,8 +50,8 @@ export default function FormScreen() {
   if (!def) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <BackHeader title="表單" />
-        <Text style={{ padding: 20, color: C.textMuted }}>找不到這張表單</Text>
+        <BackHeader title={t('表單')} />
+        <Text style={{ padding: 20, color: C.textMuted }}>{t('找不到這張表單')}</Text>
       </View>
     );
   }
@@ -66,15 +68,15 @@ export default function FormScreen() {
       if (f.required === false || f.kind === 'attach') continue;
       const v = values[f.key];
       if (v == null || String(v).trim() === '') {
-        setError(`請填寫「${f.label}」`);
+        setError(t('請填寫「{label}」', { label: t(f.label) }));
         return;
       }
     }
     const err = def.validate?.(values);
-    if (err) { setError(err); return; }
+    if (err) { setError(t(err)); return; }
     // 證明必附（對齊 LIFF）：病/喪/婚/產/陪產/產檢/育嬰/公傷病 沒附附件擋下
     if (def.id === 'leave' && PROOF_REQUIRED_LEAVE.has(String(values.type)) && attachments.length === 0) {
-      setError(`「${values.type}」需附上證明（診斷書／相關文件），以免被駁回`);
+      setError(t('「{type}」需附上證明（診斷書／相關文件），以免被駁回', { type: t(String(values.type)) }));
       return;
     }
 
@@ -90,25 +92,25 @@ export default function FormScreen() {
       if (def.id === 'leave') {
         const args = def.args ? def.args(filled) : { p_payload: filled };
         const { id, error: insErr } = await api.insertLeaveRequest(args);
-        if (insErr) { setError(insErr); return; }
+        if (insErr) { setError(t(insErr)); return; }
         if (attachments.length && id && empId) {
           try { await api.uploadLeaveAttachments(empId, id, attachments); }
           catch { /* 附件失敗不擋單據已送出 */ }
         }
         trackEvent('request_submitted', { form: def.id });
-        ToastAndroid?.show?.('請假已送出，等待簽核', ToastAndroid.LONG);
+        ToastAndroid?.show?.(t('{title}已送出，等待簽核', { title: t(def.title) }), ToastAndroid.LONG);
         router.back();
         return;
       }
 
       const args = def.args ? def.args(filled) : { p_payload: filled };
       const failure = await api.submitRequest(def.rpc, args);
-      if (failure) { setError(failure); return; }
+      if (failure) { setError(t(failure)); return; }
       trackEvent('request_submitted', { form: def.id });
-      ToastAndroid?.show?.(`${def.title}已送出，等待簽核`, ToastAndroid.LONG);
+      ToastAndroid?.show?.(t('{title}已送出，等待簽核', { title: t(def.title) }), ToastAndroid.LONG);
       router.back();
     } catch (e) {
-      setError(`送出失敗：${e}`);
+      setError(t('送出失敗：{e}', { e: String(e) }));
     } finally {
       setBusy(false);
     }
@@ -116,11 +118,11 @@ export default function FormScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BackHeader title={def.title} />
+      <BackHeader title={t(def.title)} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: NAV_SPACE }}>
         {def.note ? (
           <View style={[styles.note, { backgroundColor: dimOf(def.accent) }]}>
-            <Text style={[styles.noteText, { color: def.accent }]}>{def.note}</Text>
+            <Text style={[styles.noteText, { color: def.accent }]}>{t(def.note)}</Text>
           </View>
         ) : null}
 
@@ -141,7 +143,7 @@ export default function FormScreen() {
         ) : null}
 
         <View style={{ height: 18 }} />
-        <PillButton label="送出申請" expand busy={busy} onPress={submit} />
+        <PillButton label={t('送出申請')} expand busy={busy} onPress={submit} />
       </ScrollView>
     </View>
   );
@@ -150,20 +152,22 @@ export default function FormScreen() {
 function FieldView({ f, value, accent, empId, onChange }: {
   f: Field; value: any; accent: string; empId?: number; onChange: (v: any) => void;
 }) {
+  const t = useT();
+  const hint = f.hint ? t(f.hint) : undefined;
   return (
     <View style={{ paddingVertical: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 7 }}>
-        <Text style={styles.label}>{f.label}</Text>
-        {f.required === false ? <Text style={styles.optional}>選填</Text> : null}
+        <Text style={styles.label}>{t(f.label)}</Text>
+        {f.required === false ? <Text style={styles.optional}>{t('選填')}</Text> : null}
       </View>
       {f.kind === 'date' ? <DateField value={value} onChange={onChange} />
-        : f.kind === 'time' ? <TimeField value={value} hint={f.hint} onChange={onChange} />
+        : f.kind === 'time' ? <TimeField value={value} hint={hint} onChange={onChange} />
         : f.kind === 'select' ? <SelectField options={f.options ?? []} value={value} accent={accent} onChange={onChange} />
         : f.kind === 'store' ? <StoreField value={value} accent={accent} empId={empId} onChange={onChange} />
         : f.kind === 'lookup' ? <LookupField lookup={f.lookup!} value={value} accent={accent} onChange={onChange} />
         : f.kind === 'attach' ? <AttachField value={value} accent={accent} onChange={onChange} />
-        : <InputField value={value} hint={f.hint} suffix={f.suffix} number={f.kind === 'number'} onChange={onChange} />}
-      {f.hint && (f.kind === 'select' || f.kind === 'attach') ? <Text style={styles.fieldHint}>{f.hint}</Text> : null}
+        : <InputField value={value} hint={hint} suffix={f.suffix ? t(f.suffix) : undefined} number={f.kind === 'number'} onChange={onChange} />}
+      {hint && (f.kind === 'select' || f.kind === 'attach') ? <Text style={styles.fieldHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -173,12 +177,13 @@ function boxStyle() {
 }
 
 function DateField({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+  const t = useT();
   const [show, setShow] = useState(false);
   return (
     <>
       <Pressable style={boxStyle()} onPress={() => setShow(true)}>
         <Ionicons name="calendar-outline" size={17} color={C.textMuted} />
-        <Text style={[styles.boxText, { marginLeft: 10, color: value ? C.text : C.textMuted }]}>{value || '選擇日期'}</Text>
+        <Text style={[styles.boxText, { marginLeft: 10, color: value ? C.text : C.textMuted }]}>{value || t('選擇日期')}</Text>
       </Pressable>
       {show ? (
         <DateTimePicker
@@ -192,6 +197,7 @@ function DateField({ value, onChange }: { value?: string; onChange: (v: string) 
 }
 
 function TimeField({ value, hint, onChange }: { value?: string; hint?: string; onChange: (v: string) => void }) {
+  const t = useT();
   const [show, setShow] = useState(false);
   const init = useMemo(() => {
     const d = new Date();
@@ -203,7 +209,7 @@ function TimeField({ value, hint, onChange }: { value?: string; hint?: string; o
     <>
       <Pressable style={boxStyle()} onPress={() => setShow(true)}>
         <Ionicons name="time-outline" size={17} color={C.textMuted} />
-        <Text style={[styles.boxText, { marginLeft: 10, color: value ? C.text : C.textMuted }]}>{value || hint || '選擇時間'}</Text>
+        <Text style={[styles.boxText, { marginLeft: 10, color: value ? C.text : C.textMuted }]}>{value || hint || t('選擇時間')}</Text>
       </Pressable>
       {show ? (
         <DateTimePicker
@@ -218,6 +224,7 @@ function TimeField({ value, hint, onChange }: { value?: string; hint?: string; o
 }
 
 function SelectField({ options, value, accent, onChange }: { options: [string, string][]; value?: string; accent: string; onChange: (v: string) => void }) {
+  const t = useT();
   // 選項少就全攤開；多就開底部選單
   if (options.length <= 4) {
     return (
@@ -227,7 +234,7 @@ function SelectField({ options, value, accent, onChange }: { options: [string, s
           return (
             <Pressable key={val} onPress={() => onChange(val)}
               style={[styles.chip, { backgroundColor: on ? dimOf(accent) : C.surface, borderColor: on ? accent : C.border, borderWidth: on ? 1.5 : 1 }]}>
-              <Text style={{ fontSize: 14.5, fontWeight: '700', color: on ? accent : C.textSecondary }}>{label}</Text>
+              <Text style={{ fontSize: 14.5, fontWeight: '700', color: on ? accent : C.textSecondary }}>{t(label)}</Text>
             </Pressable>
           );
         })}
@@ -238,12 +245,13 @@ function SelectField({ options, value, accent, onChange }: { options: [string, s
 }
 
 function SheetSelect({ options, value, accent, onChange }: { options: [string, string][]; value?: string; accent: string; onChange: (v: string) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const label = options.find(([v]) => v === value)?.[1];
   return (
     <>
       <Pressable style={boxStyle()} onPress={() => setOpen(true)}>
-        <Text style={[styles.boxText, { flex: 1, color: label ? C.text : C.textMuted }]}>{label ?? '請選擇'}</Text>
+        <Text style={[styles.boxText, { flex: 1, color: label ? C.text : C.textMuted }]}>{label != null ? t(label) : t('請選擇')}</Text>
         <Ionicons name="chevron-down" size={20} color={C.textMuted} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -251,7 +259,7 @@ function SheetSelect({ options, value, accent, onChange }: { options: [string, s
           <View style={styles.sheet}>
             {options.map(([val, l]) => (
               <Pressable key={val} style={styles.sheetItem} onPress={() => { onChange(val); setOpen(false); }}>
-                <Text style={{ flex: 1, fontSize: 16, fontWeight: val === value ? '700' : '500', color: val === value ? accent : C.textSecondary }}>{l}</Text>
+                <Text style={{ flex: 1, fontSize: 16, fontWeight: val === value ? '700' : '500', color: val === value ? accent : C.textSecondary }}>{t(l)}</Text>
                 {val === value ? <Ionicons name="checkmark" size={19} color={accent} /> : null}
               </Pressable>
             ))}
@@ -264,26 +272,29 @@ function SheetSelect({ options, value, accent, onChange }: { options: [string, s
 
 function StoreField({ value, accent, empId, onChange }: { value?: string; accent: string; empId?: number; onChange: (v: string) => void }) {
   const api = useApi();
+  const t = useT();
   const q = useAsync(() => (empId ? api.clockStores(empId) : Promise.resolve([])), [empId]);
-  if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>載入門市中…</Text></View>;
+  if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>{t('載入門市中…')}</Text></View>;
   const options: [string, string][] = (q.data ?? []).map((s): [string, string] => [String(s.name ?? ''), String(s.name ?? '')]).filter(([v]) => v);
-  if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>沒有可選門市</Text></View>;
+  if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>{t('沒有可選門市')}</Text></View>;
   return <SelectField options={options} value={value ?? options[0][0]} accent={accent} onChange={onChange} />;
 }
 
 function LookupField({ lookup, value, accent, onChange }: { lookup: { rpc: string; valueKey?: string; labelKey?: string }; value?: string; accent: string; onChange: (v: string) => void }) {
   const api = useApi();
+  const t = useT();
   const q = useAsync(() => api.lookup(lookup.rpc), [lookup.rpc]);
-  if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>載入中…</Text></View>;
+  if (q.loading) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>{t('載入中…')}</Text></View>;
   const vk = lookup.valueKey ?? 'id';
   const lk = lookup.labelKey ?? 'name';
   const options: [string, string][] = (q.data ?? []).map((r): [string, string] => [String(r[vk] ?? ''), String(r[lk] ?? '')]).filter(([v]) => v);
-  if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>沒有可選項目</Text></View>;
+  if (!options.length) return <View style={boxStyle()}><Text style={{ color: C.textMuted }}>{t('沒有可選項目')}</Text></View>;
   return <SheetSelect options={options} value={value} accent={accent} onChange={onChange} />;
 }
 
 // 附件 —— 開相機直接拍 或 從相簿選(都走系統原生),帶 base64 給 storage 上傳。
 function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent: string; onChange: (v: Attachment[]) => void }) {
+  const t = useT();
   const list: Attachment[] = Array.isArray(value) ? value : [];
   const room = 5 - list.length;
 
@@ -301,14 +312,14 @@ function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent
   // 開相機拍一張
   const shoot = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) { ToastAndroid?.show?.('需要相機權限才能拍照', ToastAndroid.SHORT); return; }
+    if (!perm.granted) { ToastAndroid?.show?.(t('需要相機權限才能拍照'), ToastAndroid.SHORT); return; }
     const res = await ImagePicker.launchCameraAsync({ base64: true, quality: 0.6 });
     if (!res.canceled) addAssets(res.assets);
   };
   // 從相簿選（可多張）
   const pick = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { ToastAndroid?.show?.('需要相簿權限才能附檔', ToastAndroid.SHORT); return; }
+    if (!perm.granted) { ToastAndroid?.show?.(t('需要相簿權限才能附檔'), ToastAndroid.SHORT); return; }
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       base64: true,
@@ -335,11 +346,11 @@ function AttachField({ value, accent, onChange }: { value?: Attachment[]; accent
           <>
             <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={shoot}>
               <Ionicons name="camera" size={22} color={accent} />
-              <Text style={[styles.addAttachText, { color: accent }]}>拍照</Text>
+              <Text style={[styles.addAttachText, { color: accent }]}>{t('拍照')}</Text>
             </Pressable>
             <Pressable style={[styles.addAttach, { borderColor: accent }]} onPress={pick}>
               <Ionicons name="images-outline" size={20} color={accent} />
-              <Text style={[styles.addAttachText, { color: accent }]}>相簿</Text>
+              <Text style={[styles.addAttachText, { color: accent }]}>{t('相簿')}</Text>
             </Pressable>
           </>
         ) : null}
@@ -366,19 +377,20 @@ function InputField({ value, hint, suffix, number, onChange }: { value?: string;
 
 // 請假餘額小卡 —— 跟著所選假別即時換（可申請 = 剩餘 − 簽核中）
 function LeaveBalanceBanner({ type }: { type: string }) {
+  const t = useT();
   const { loading, all, compData } = useLeaveBalances();
   if (loading) {
-    return <View style={styles.balBanner}><Text style={styles.balMuted}>讀取餘額中…</Text></View>;
+    return <View style={styles.balBanner}><Text style={styles.balMuted}>{t('讀取餘額中…')}</Text></View>;
   }
   if (type === '補休') {
     const remain = compData ? round1(num(compData.total_remaining)) : 0;
     return (
       <View style={[styles.balBanner, { borderColor: C.purple + '40', backgroundColor: C.purpleDim }]}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.balLabel}>補休 · 可用</Text>
-          <Text style={styles.balSub}>加班換得的補休時數</Text>
+          <Text style={styles.balLabel}>{t('補休 · 可用')}</Text>
+          <Text style={styles.balSub}>{t('加班換得的補休時數')}</Text>
         </View>
-        <Text style={[styles.balValue, { color: C.purple }]}>{remain} <Text style={styles.balUnit}>小時</Text></Text>
+        <Text style={[styles.balValue, { color: C.purple }]}>{remain} <Text style={styles.balUnit}>{t('小時')}</Text></Text>
       </View>
     );
   }
@@ -386,8 +398,8 @@ function LeaveBalanceBanner({ type }: { type: string }) {
   if (!b) {
     return (
       <View style={styles.balBanner}>
-        <Text style={[styles.balLabel, { flex: 1 }]}>{type || '此假別'}</Text>
-        <Text style={styles.balMuted}>不限額度</Text>
+        <Text style={[styles.balLabel, { flex: 1 }]}>{type ? t(type) : t('此假別')}</Text>
+        <Text style={styles.balMuted}>{t('不限額度')}</Text>
       </View>
     );
   }
@@ -397,12 +409,16 @@ function LeaveBalanceBanner({ type }: { type: string }) {
   return (
     <View style={[styles.balBanner, { borderColor: color + '40', backgroundColor: dimOf(color) }]}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.balLabel}>{b.label} · 可申請</Text>
+        <Text style={styles.balLabel}>{t('{label} · 可申請', { label: t(b.label) })}</Text>
         {b.notStarted
-          ? <Text style={styles.balSub}>期間尚未生效</Text>
-          : <Text style={styles.balSub}>剩 {remain} / 共 {round1(b.total)} 小時{b.pending ? ` · 簽核中 ${round1(b.pending)}` : ''}</Text>}
+          ? <Text style={styles.balSub}>{t('期間尚未生效')}</Text>
+          : <Text style={styles.balSub}>
+            {b.pending
+              ? t('剩 {remain} / 共 {total} 小時 · 簽核中 {pending}', { remain, total: round1(b.total), pending: round1(b.pending) })
+              : t('剩 {remain} / 共 {total} 小時', { remain, total: round1(b.total) })}
+          </Text>}
       </View>
-      <Text style={[styles.balValue, { color }]}>{canApply} <Text style={styles.balUnit}>小時</Text></Text>
+      <Text style={[styles.balValue, { color }]}>{canApply} <Text style={styles.balUnit}>{t('小時')}</Text></Text>
     </View>
   );
 }

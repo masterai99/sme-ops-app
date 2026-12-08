@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PillButton } from '@/components/kit';
+import { useI18n } from '@/i18n';
 import { C } from '@/lib/theme';
 import { useClock } from '@/lib/useClock';
 
@@ -12,61 +13,62 @@ export default function QuickClock() {
   const router = useRouter();
   const { hasStores, time, locState, nearest, isInRange, canPunch,
     inAt, outAt, done, action, busy, outing, setOuting, punch } = useClock();
+  const { t, locale } = useI18n();
 
-  const timeStr = time.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const timeStr = time.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
 
   // 狀態小字（門市 + 範圍）
   let statusNode: React.ReactNode;
   if (outing) {
-    statusNode = <Text style={[styles.status, { color: C.green }]}>外出模式 · 免位置驗證</Text>;
+    statusNode = <Text style={[styles.status, { color: C.green }]}>{t('外出模式 · 免位置驗證')}</Text>;
   } else if (!hasStores) {
-    statusNode = <Text style={styles.statusMuted}>未綁門市，可用外出打卡</Text>;
+    statusNode = <Text style={styles.statusMuted}>{t('未綁門市，可用外出打卡')}</Text>;
   } else if (locState === 'getting' || locState === 'idle') {
-    statusNode = <Text style={styles.statusMuted}>定位中…</Text>;
+    statusNode = <Text style={styles.statusMuted}>{t('定位中…')}</Text>;
   } else if (locState === 'denied' || locState === 'fail') {
-    statusNode = <Text style={[styles.status, { color: C.danger }]}>定位未取得，請進打卡頁重試</Text>;
+    statusNode = <Text style={[styles.status, { color: C.danger }]}>{t('定位未取得，請進打卡頁重試')}</Text>;
   } else if (nearest?.hasCoords) {
     statusNode = (
       <Text style={[styles.status, { color: isInRange ? C.green : C.danger }]}>
-        {nearest.name} · {isInRange ? '在範圍內' : '範圍外'} {fmtDist(nearest.dist)}
+        {nearest.name} · {isInRange ? t('在範圍內') : t('範圍外')} {fmtDist(nearest.dist)}
       </Text>
     );
   } else {
-    statusNode = <Text style={styles.statusMuted}>{nearest?.name || '門市'} · 已定位</Text>;
+    statusNode = <Text style={styles.statusMuted}>{nearest?.name || t('門市')} · {t('已定位')}</Text>;
   }
 
-  const label = done ? '今日已完成'
-    : outing ? (action === 'clock_in' ? '外出上班' : '外出下班')
-      : action === 'clock_in' ? '上班打卡' : '下班打卡';
+  const label = done ? t('今日已完成')
+    : outing ? (action === 'clock_in' ? t('外出上班') : t('外出下班'))
+      : action === 'clock_in' ? t('上班打卡') : t('下班打卡');
 
   return (
     <Pressable style={styles.card} onPress={() => router.push('/clock')}>
       <View style={styles.row}>
         <View style={styles.iconBox}><Text style={{ fontSize: 20 }}>⏰</Text></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>快速打卡</Text>
+          <Text style={styles.label}>{t('快速打卡')}</Text>
           {statusNode}
         </View>
         <Text style={styles.clock}>{timeStr}</Text>
       </View>
 
       <View style={styles.times}>
-        <TimePill tag="上班" value={inAt} on={!!inAt} color={C.green} />
-        <TimePill tag="下班" value={outAt} on={!!outAt} color={C.blue} />
+        <TimePill tag={t('上班')} value={inAt} on={!!inAt} color={C.green} />
+        <TimePill tag={t('下班')} value={outAt} on={!!outAt} color={C.blue} />
       </View>
 
       {done ? (
         <View style={styles.doneChip}>
           <Ionicons name="checkmark-circle" size={16} color={C.green} />
-          <Text style={styles.doneText}>今日打卡已完成</Text>
+          <Text style={styles.doneText}>{t('今日打卡已完成')}</Text>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <View style={{ flex: 1 }}>
-            <PillButton label={canPunch ? label : '範圍外 · 進打卡頁'} expand busy={busy}
+            <PillButton label={canPunch ? label : t('範圍外 · 進打卡頁')} expand busy={busy}
               onPress={canPunch ? () => punch(false) : () => router.push('/clock')} />
           </View>
-          <PillButton label={outing ? '外出 ✓' : '外出'} primary={false} onPress={() => setOuting(!outing)} />
+          <PillButton label={outing ? `${t('外出')} ✓` : t('外出')} primary={false} onPress={() => setOuting(!outing)} />
         </View>
       )}
     </Pressable>

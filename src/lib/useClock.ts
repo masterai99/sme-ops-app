@@ -2,6 +2,8 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { useI18n } from '@/i18n';
+
 import { trackEvent } from './analytics';
 import { Api } from './api';
 import { useApi } from './identity';
@@ -20,6 +22,7 @@ export function hhmm(v: unknown): string | null {
 
 export function useClock() {
   const api = useApi();
+  const { t, tOr } = useI18n();
   const me = useAsync(() => api.me(), []);
   const empId = (me.data?.id as number) ?? undefined;
   const empName = (me.data?.name as string) ?? undefined;
@@ -101,22 +104,28 @@ export function useClock() {
       });
       if (r.kind === 'ok') {
         trackEvent(action, { mode: outing ? 'outing' : 'normal', weak_gps: force });
-        Alert.alert('打卡成功', `${action === 'clock_in' ? '上班' : '下班'}已記錄${r.locationName ? `\n地點：${r.locationName}` : ''}${r.reminder ? `\n${r.reminder}` : ''}`);
+        const recorded = action === 'clock_in' ? t('上班已記錄') : t('下班已記錄');
+        const where = r.locationName ? `\n${t('地點：{name}', { name: r.locationName })}` : '';
+        const note = r.reminder ? `\n${tOr(r.reminder)}` : '';
+        Alert.alert(t('打卡成功'), recorded + where + note);
         today.reload();
       } else if (r.kind === 'weakGps') {
-        Alert.alert('GPS 精度不足', `${(r.reasons ?? []).join('\n') || r.message || ''}\n\n確認要用目前位置補送嗎？時間照樣算數。`, [
-          { text: '取消', style: 'cancel' },
-          { text: '仍要打卡', onPress: () => punch(true) },
+        const why = (r.reasons ?? []).map((x: unknown) => tOr(x)).join('\n') || tOr(r.message);
+        Alert.alert(t('GPS 精度不足'), `${why}\n\n${t('確認要用目前位置補送嗎？時間照樣算數。')}`, [
+          { text: t('取消'), style: 'cancel' },
+          { text: t('仍要打卡'), onPress: () => punch(true) },
         ]);
       } else if (r.kind === 'outOfRange') {
-        Alert.alert('不在門市範圍內', `${(r.reasons ?? []).join('\n')}\n\n你被授權的門市：${(r.authorizedStores ?? []).join('、')}`);
+        const why = (r.reasons ?? []).map((x: unknown) => tOr(x)).join('\n');
+        const stores = (r.authorizedStores ?? []).join(t('、'));
+        Alert.alert(t('不在門市範圍內'), `${why}\n\n${t('你被授權的門市：{stores}', { stores })}`);
       } else {
-        Alert.alert('打卡失敗', r.message ?? '請稍後再試');
+        Alert.alert(t('打卡失敗'), r.message != null ? tOr(r.message) : t('請稍後再試'));
       }
     } finally {
       setBusy(false);
     }
-  }, [api, action, busy, empName, fix, outing, today]);
+  }, [api, action, busy, empName, fix, outing, today, t, tOr]);
 
   return {
     me, stores, today, hasStores,

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState, Loading, PageHeader, SectionLabel } from '@/components/kit';
+import { type I18n, useT } from '@/i18n';
 import { Row } from '@/lib/api';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
@@ -12,6 +13,7 @@ import { useAsync } from '@/lib/useAsync';
 // 通知 —— 原本只走 LINE 付費卡的員工通知，現在同步落地在這（免費）。
 // 來源：app_notifications（hr-notify 推播時一併寫入）。點一則 → 標已讀 + 跳到相關頁。
 export default function InboxScreen() {
+  const t = useT();
   const api = useApi();
   const router = useRouter();
   const notes = useAsync(() => api.notifications(80), []);
@@ -39,20 +41,20 @@ export default function InboxScreen() {
       style={{ flex: 1, backgroundColor: C.bg }}
       contentContainerStyle={{ paddingBottom: NAV_SPACE }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => notes.reload()} tintColor={C.accent} />}>
-      <PageHeader eyebrow={unread > 0 ? `${unread} 則未讀` : 'LINE 收到的通知都會落在這'} title="通知" />
+      <PageHeader eyebrow={unread > 0 ? t('{n} 則未讀', { n: unread }) : t('LINE 收到的通知都會落在這')} title={t('通知')} />
 
       <View style={{ paddingHorizontal: 18 }}>
         {unread > 0 ? (
           <View style={styles.head}>
-            <SectionLabel>最新通知</SectionLabel>
+            <SectionLabel>{t('最新通知')}</SectionLabel>
             <Pressable onPress={markAll} hitSlop={8}>
-              <Text style={styles.markAll}>{marking ? '處理中…' : '全部標已讀'}</Text>
+              <Text style={styles.markAll}>{marking ? t('處理中…') : t('全部標已讀')}</Text>
             </Pressable>
           </View>
         ) : null}
 
         {notes.loading ? <Loading /> : list.length === 0 ? (
-          <EmptyState title="目前沒有通知" hint="審核結果、被指派的工作、到期提醒等會出現在這裡" />
+          <EmptyState title={t('目前沒有通知')} hint={t('審核結果、被指派的工作、到期提醒等會出現在這裡')} />
         ) : (
           list.map((n) => <NoteCard key={String(n.id)} n={n} onPress={() => open(n)} />)
         )}
@@ -62,9 +64,10 @@ export default function InboxScreen() {
 }
 
 function NoteCard({ n, onPress }: { n: Row; onPress: () => void }) {
+  const t = useT();
   const unread = !n.read_at;
   const { icon, color } = iconFor(String(n.type ?? ''));
-  const title = String(n.title ?? '通知');
+  const title = String(n.title ?? t('通知'));
   const hasRoute = !!String(n.route ?? '');
   return (
     <Pressable
@@ -75,7 +78,7 @@ function NoteCard({ n, onPress }: { n: Row; onPress: () => void }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.title, { fontWeight: unread ? '800' : '600' }]} numberOfLines={2}>{title}</Text>
-        <Text style={styles.when}>{whenLabel(n.created_at)}</Text>
+        <Text style={styles.when}>{whenLabel(n.created_at, t)}</Text>
       </View>
       {unread ? <View style={styles.dot} /> : null}
       {hasRoute ? <Ionicons name="chevron-forward" size={18} color={C.textMuted} /> : null}
@@ -93,18 +96,18 @@ function iconFor(type: string): { icon: any; color: string } {
   return { icon: 'notifications', color: C.accent };
 }
 
-function whenLabel(v: unknown): string {
+function whenLabel(v: unknown, t: I18n['t']): string {
   const s = String(v ?? '');
   const d = new Date(s);
   if (isNaN(d.getTime())) return '';
   const diff = Date.now() - d.getTime();
   const min = Math.floor(diff / 60000);
-  if (min < 1) return '剛剛';
-  if (min < 60) return `${min} 分鐘前`;
+  if (min < 1) return t('剛剛');
+  if (min < 60) return t('{n} 分鐘前', { n: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} 小時前`;
+  if (hr < 24) return t('{n} 小時前', { n: hr });
   const day = Math.floor(hr / 24);
-  if (day < 7) return `${day} 天前`;
+  if (day < 7) return t('{n} 天前', { n: day });
   return s.slice(5, 16).replace('T', ' ').replace(/-/g, '/');
 }
 

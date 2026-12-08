@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import { BackHeader, EmptyState, Loading, PillButton, SoftCard, StatusChip } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -11,6 +12,7 @@ import { useAsync } from '@/lib/useAsync';
 // 薪資袋。進來先鎖，通過生物辨識/螢幕鎖才顯示 —— 取代 LIFF 的數字密碼。
 // 沒有鎖的手機給一條「仍要查看」的出路，否則那人永遠看不到自己的薪資。
 export default function SalaryScreen() {
+  const t = useT();
   const api = useApi();
   const [unlocked, setUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,9 +29,9 @@ export default function SalaryScreen() {
       const r = await api.salaryUnlock(pin);
       if (r.ok) setUnlocked(true);
       else {
-        setMsg(r.error === 'WRONG_PIN' ? '密碼錯誤，請再試一次。'
-          : r.error === 'PIN_NOT_SET' ? '尚未設定密碼、也查無身分證資料，請聯絡人資。'
-          : '驗證失敗，請再試一次。');
+        setMsg(r.error === 'WRONG_PIN' ? t('密碼錯誤，請再試一次。')
+          : r.error === 'PIN_NOT_SET' ? t('尚未設定密碼、也查無身分證資料，請聯絡人資。')
+          : t('驗證失敗，請再試一次。'));
         setPin('');
       }
     } finally { setPinBusy(false); }
@@ -44,13 +46,13 @@ export default function SalaryScreen() {
       const enrolled = await LocalAuthentication.isEnrolledAsync();
       if (!has || !enrolled) {
         setNoLock(true);
-        setMsg('這支手機目前無法使用生物辨識或螢幕鎖。');
+        setMsg(t('這支手機目前無法使用生物辨識或螢幕鎖。'));
         return;
       }
-      const r = await LocalAuthentication.authenticateAsync({ promptMessage: '驗證身分以查看薪資' });
+      const r = await LocalAuthentication.authenticateAsync({ promptMessage: t('驗證身分以查看薪資') });
       if (r.success) setUnlocked(true);
       else if (r.error && r.error !== 'user_cancel' && r.error !== 'system_cancel') {
-        setMsg('驗證沒有通過，請再試一次。');
+        setMsg(t('驗證沒有通過，請再試一次。'));
       }
     } finally {
       setBusy(false);
@@ -60,37 +62,37 @@ export default function SalaryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <BackHeader
-        title="薪資袋"
-        right={unlocked ? <Text style={{ color: C.textMuted, fontSize: 13, paddingRight: 8 }} onPress={() => setUnlocked(false)}>重新上鎖</Text> : undefined}
+        title={t('薪資袋')}
+        right={unlocked ? <Text style={{ color: C.textMuted, fontSize: 13, paddingRight: 8 }} onPress={() => setUnlocked(false)}>{t('重新上鎖')}</Text> : undefined}
       />
       {unlocked ? <SalaryList /> : (
         <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: NAV_SPACE }}>
           <View style={styles.lockIcon}>
             <Text style={{ fontSize: 40 }}>🔒</Text>
           </View>
-          <Text style={styles.lockTitle}>薪資資料需要驗證身分</Text>
-          <Text style={styles.lockSub}>用手機的指紋、臉部或螢幕鎖解鎖</Text>
+          <Text style={styles.lockTitle}>{t('薪資資料需要驗證身分')}</Text>
+          <Text style={styles.lockSub}>{t('用手機的指紋、臉部或螢幕鎖解鎖')}</Text>
           {msg ? (
             <View style={styles.warn}><Text style={styles.warnText}>{msg}</Text></View>
           ) : null}
           <View style={{ height: 22 }} />
-          <PillButton label={busy ? '驗證中…' : '解鎖'} expand busy={busy} onPress={unlock} />
+          <PillButton label={busy ? t('驗證中…') : t('解鎖')} expand busy={busy} onPress={unlock} />
           {noLock ? (
             <>
               <View style={{ height: 12 }} />
-              <PillButton label="這支手機沒有螢幕鎖，仍要查看" expand primary={false} onPress={() => setUnlocked(true)} />
-              <Text style={styles.hint}>建議先到系統設定加上螢幕鎖，手機遺失時才保護得了。</Text>
+              <PillButton label={t('這支手機沒有螢幕鎖，仍要查看')} expand primary={false} onPress={() => setUnlocked(true)} />
+              <Text style={styles.hint}>{t('建議先到系統設定加上螢幕鎖，手機遺失時才保護得了。')}</Text>
             </>
           ) : null}
 
           {/* 密碼解鎖（身分證末四碼，對齊 LIFF）*/}
           <View style={styles.pinBox}>
-            <Text style={styles.pinLabel}>或用密碼解鎖</Text>
-            <Text style={styles.pinHint}>預設為身分證末四碼（如有自設 PIN 則用 PIN）</Text>
+            <Text style={styles.pinLabel}>{t('或用密碼解鎖')}</Text>
+            <Text style={styles.pinHint}>{t('預設為身分證末四碼（如有自設 PIN 則用 PIN）')}</Text>
             <TextInput
               value={pin}
-              onChangeText={(t) => setPin(t.replace(/[^0-9]/g, '').slice(0, 6))}
-              placeholder="輸入密碼"
+              onChangeText={(s) => setPin(s.replace(/[^0-9]/g, '').slice(0, 6))}
+              placeholder={t('輸入密碼')}
               placeholderTextColor={C.textMuted}
               keyboardType="number-pad"
               secureTextEntry
@@ -99,7 +101,7 @@ export default function SalaryScreen() {
               onSubmitEditing={doPinUnlock}
             />
             <View style={{ height: 10 }} />
-            <PillButton label={pinBusy ? '驗證中…' : '密碼解鎖'} expand busy={pinBusy} disabled={pin.length < 4} onPress={doPinUnlock} />
+            <PillButton label={pinBusy ? t('驗證中…') : t('密碼解鎖')} expand busy={pinBusy} disabled={pin.length < 4} onPress={doPinUnlock} />
           </View>
         </ScrollView>
       )}
@@ -129,11 +131,12 @@ const DEDUCTIONS: [string, string][] = [
 ];
 
 function SalaryList() {
+  const t = useT();
   const api = useApi();
   const q = useAsync(() => api.salaryRecords(), []);
   if (q.loading) return <Loading />;
   const rows = [...(q.data ?? [])].sort((a, b) => String(b.month).localeCompare(String(a.month)));
-  if (!rows.length) return <EmptyState title="尚無薪資紀錄" hint="薪資發布後會出現在這裡" />;
+  if (!rows.length) return <EmptyState title={t('尚無薪資紀錄')} hint={t('薪資發布後會出現在這裡')} />;
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: NAV_SPACE }}>
       {rows.map((r, i) => (
@@ -144,6 +147,7 @@ function SalaryList() {
 }
 
 function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean }) {
+  const t = useT();
   const api = useApi();
   const [open, setOpen] = useState(!!open0);
   const [confirmed, setConfirmed] = useState(!!r.confirmed);
@@ -175,7 +179,7 @@ function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean })
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={styles.period}>{String(r.month ?? '')}</Text>
-            {String(r.status) !== 'finalized' && !r.published_at ? <StatusChip label="未定版" color={C.warning} /> : null}
+            {String(r.status) !== 'finalized' && !r.published_at ? <StatusChip label={t('未定版')} color={C.warning} /> : null}
           </View>
           <Text style={styles.net}>{money(net)}</Text>
         </View>
@@ -184,28 +188,30 @@ function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean })
       {open ? (
         <View style={{ marginTop: 14 }}>
           <View style={styles.divider} />
-          {EARNINGS.map(([k, label]) => <Row key={k} label={label} v={r[k]} />)}
-          {customSum !== 0 ? <Row label="其他加給" v={customSum} /> : null}
-          {extra > 0 ? <Row label="其他獎金／調整" v={extra} /> : null}
-          <Row label="應發合計" v={gross} bold />
+          {EARNINGS.map(([k, label]) => <Row key={k} label={t(label)} v={r[k]} />)}
+          {customSum !== 0 ? <Row label={t('其他加給')} v={customSum} /> : null}
+          {extra > 0 ? <Row label={t('其他獎金／調整')} v={extra} /> : null}
+          <Row label={t('應發合計')} v={gross} bold />
           <View style={{ height: 10 }} />
-          {DEDUCTIONS.map(([k, label]) => <Row key={k} label={label} v={r[k]} minus />)}
-          {extra < 0 ? <Row label="其他調整" v={-extra} minus /> : null}
-          <Row label="扣款合計" v={totalDed} minus bold />
+          {DEDUCTIONS.map(([k, label]) => <Row key={k} label={t(label)} v={r[k]} minus />)}
+          {extra < 0 ? <Row label={t('其他調整')} v={-extra} minus /> : null}
+          <Row label={t('扣款合計')} v={totalDed} minus bold />
           <View style={styles.divider} />
-          <Row label="實發薪資" v={net} bold big />
+          <Row label={t('實發薪資')} v={net} bold big />
 
           {/* 薪資確認 */}
           <View style={{ height: 16 }} />
           {confirmed ? (
             <View style={styles.confirmedRow}>
               <Ionicons name="checkmark-circle" size={18} color={C.green} />
-              <Text style={styles.confirmedText}>已確認{confirmedAt ? `　${String(confirmedAt).slice(0, 10)}` : ''}</Text>
+              <Text style={styles.confirmedText}>
+                {confirmedAt ? t('已確認　{date}', { date: String(confirmedAt).slice(0, 10) }) : t('已確認')}
+              </Text>
             </View>
           ) : (
             <>
-              <PillButton label={confirmBusy ? '確認中…' : '確認薪資無誤'} expand busy={confirmBusy} onPress={doConfirm} />
-              <Text style={styles.confirmHint}>確認後代表你已核對這個月的薪資內容。</Text>
+              <PillButton label={confirmBusy ? t('確認中…') : t('確認薪資無誤')} expand busy={confirmBusy} onPress={doConfirm} />
+              <Text style={styles.confirmHint}>{t('確認後代表你已核對這個月的薪資內容。')}</Text>
             </>
           )}
         </View>

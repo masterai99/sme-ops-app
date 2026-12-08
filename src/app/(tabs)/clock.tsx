@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Eyebrow, InfoRow, Loading, PageHeader, SoftCard, StatusChip } from '@/components/kit';
+import { type I18n, useI18n } from '@/i18n';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useClock } from '@/lib/useClock';
 
@@ -15,6 +16,8 @@ const MODES = [
 export default function ClockScreen() {
   const { me, today, hasStores, time, locState, nearest, isInRange, canPunch,
     inAt, outAt, done, action, busy, outing, setOuting, getLocation, punch } = useClock();
+  const i18n = useI18n();
+  const { t, tOr, locale } = i18n;
 
   if (me.loading) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 80 }}><Loading /></View>;
 
@@ -24,59 +27,61 @@ export default function ClockScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <PageHeader eyebrow={dateLabel()} title="打卡" />
+      <PageHeader eyebrow={dateLabel(i18n)} title={t('打卡')} />
 
       <View style={{ paddingHorizontal: 18 }}>
         {/* 置中大時鐘 */}
-        <Text style={styles.clock}>{time.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</Text>
+        <Text style={styles.clock}>{time.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</Text>
 
         {/* GPS 定位狀態 */}
         <SoftCard colors={C.plainCard}>
           <View style={styles.cardHead}>
             <Ionicons name="location" size={16} color={C.accent} />
-            <Text style={styles.cardHeadText}>GPS 定位狀態</Text>
+            <Text style={styles.cardHeadText}>{t('GPS 定位狀態')}</Text>
             <Pressable onPress={getLocation} style={styles.relocate}>
               <Ionicons name="refresh" size={13} color={C.accent} />
-              <Text style={styles.relocateText}>重新定位</Text>
+              <Text style={styles.relocateText}>{t('重新定位')}</Text>
             </Pressable>
           </View>
 
           {outing ? (
-            <StatusBanner color={C.green} icon="checkmark-circle" title="外出模式 — 免位置驗證" sub="位置僅背景記錄，不影響打卡" />
+            <StatusBanner color={C.green} icon="checkmark-circle" title={t('外出模式 — 免位置驗證')} sub={t('位置僅背景記錄，不影響打卡')} />
           ) : !hasStores ? (
-            <Text style={styles.muted}>讀不到打卡門市設定；若店方請你支援，可切「外出」模式打卡，或聯絡管理員確認門市指派。</Text>
+            <Text style={styles.muted}>{t('讀不到打卡門市設定；若店方請你支援，可切「外出」模式打卡，或聯絡管理員確認門市指派。')}</Text>
           ) : locState === 'getting' || locState === 'idle' ? (
-            <Text style={styles.muted}>定位中…</Text>
+            <Text style={styles.muted}>{t('定位中…')}</Text>
           ) : locState === 'denied' ? (
-            <StatusBanner color={C.danger} icon="alert-circle" title="定位權限未開啟" sub="請到系統設定允許定位後重試" />
+            <StatusBanner color={C.danger} icon="alert-circle" title={t('定位權限未開啟')} sub={t('請到系統設定允許定位後重試')} />
           ) : locState === 'fail' ? (
-            <StatusBanner color={C.danger} icon="alert-circle" title="定位取得失敗" sub="請按「重新定位」再試一次" />
+            <StatusBanner color={C.danger} icon="alert-circle" title={t('定位取得失敗')} sub={t('請按「重新定位」再試一次')} />
           ) : nearest ? (
             <>
               <View style={styles.storeRow}>
-                <Text style={styles.storeText}>門市：{nearest.name || '—'}</Text>
-                <Text style={styles.storeText}>範圍：{radius}m</Text>
+                <Text style={styles.storeText}>{t('門市：{name}', { name: nearest.name || '—' })}</Text>
+                <Text style={styles.storeText}>{t('範圍：{r}m', { r: radius })}</Text>
               </View>
               {nearest.hasCoords ? (
                 <StatusBanner
                   color={isInRange ? C.green : C.danger}
                   icon={isInRange ? 'checkmark-circle' : 'warning'}
-                  title={isInRange ? '在打卡範圍內' : '不在打卡範圍內'}
-                  sub={`距離門市 ${fmtDist(nearest.dist)}${!isInRange ? `（需在 ${radius}m 以內，超出 ${nearest.dist - radius}m）` : ''}`}
+                  title={isInRange ? t('在打卡範圍內') : t('不在打卡範圍內')}
+                  sub={isInRange
+                    ? t('距離門市 {d}', { d: fmtDist(nearest.dist) })
+                    : t('距離門市 {d}（需在 {r}m 以內，超出 {over}m）', { d: fmtDist(nearest.dist), r: radius, over: nearest.dist - radius })}
                 />
               ) : (
-                <Text style={styles.muted}>GPS 已取得（門市未設座標，不限制範圍）</Text>
+                <Text style={styles.muted}>{t('GPS 已取得（門市未設座標，不限制範圍）')}</Text>
               )}
             </>
           ) : (
-            <Text style={styles.muted}>定位中…</Text>
+            <Text style={styles.muted}>{t('定位中…')}</Text>
           )}
         </SoftCard>
 
         {/* 打卡模式（完成下班後不再顯示） */}
         {!done ? (
           <SoftCard colors={C.plainCard}>
-            <Text style={styles.modeLabel}>打卡模式</Text>
+            <Text style={styles.modeLabel}>{t('打卡模式')}</Text>
             <View style={styles.modeGrid}>
               {MODES.map((m) => {
                 const active = mode === m.key;
@@ -86,14 +91,14 @@ export default function ClockScreen() {
                     onPress={() => setOuting(m.key === 'outing')}
                     style={[styles.modeBtn, { backgroundColor: active ? m.dim : C.surface, borderColor: active ? m.color : C.border }]}>
                     <Text style={{ fontSize: 20 }}>{m.icon}</Text>
-                    <Text style={[styles.modeBtnText, { color: active ? m.color : C.textMuted }]}>{m.label}</Text>
+                    <Text style={[styles.modeBtnText, { color: active ? m.color : C.textMuted }]}>{t(m.label)}</Text>
                   </Pressable>
                 );
               })}
             </View>
             <View style={[styles.modeHint, { backgroundColor: outing ? C.greenDim : C.accentDim, borderColor: outing ? C.green : C.accent }]}>
               <Text style={[styles.modeHintText, { color: outing ? C.green : C.textSecondary }]}>
-                {outing ? '✈️ 外出打卡：免位置驗證，紀錄標籤為「外出」。' : '🕒 一般打卡：須在店內網路或 GPS 範圍內。'}
+                {outing ? `✈️ ${t('外出打卡：免位置驗證，紀錄標籤為「外出」。')}` : `🕒 ${t('一般打卡：須在店內網路或 GPS 範圍內。')}`}
               </Text>
             </View>
           </SoftCard>
@@ -104,7 +109,7 @@ export default function ClockScreen() {
           {done ? (
             <View style={[styles.circle, { backgroundColor: C.greenDim, borderColor: C.green, borderWidth: 2 }]}>
               <Text style={{ fontSize: 30 }}>✅</Text>
-              <Text style={[styles.circleText, { color: C.green }]}>已完成</Text>
+              <Text style={[styles.circleText, { color: C.green }]}>{t('已完成')}</Text>
             </View>
           ) : (
             <Pressable
@@ -120,7 +125,7 @@ export default function ClockScreen() {
               ]}>
               <Text style={{ fontSize: 30 }}>{!canPunch ? '📍' : outing ? '✈️' : action === 'clock_in' ? '👆' : '👋'}</Text>
               <Text style={[styles.circleText, { color: !canPunch ? C.textMuted : C.white }]}>
-                {!canPunch ? '範圍外' : outing ? (action === 'clock_in' ? '外出上班' : '外出下班') : action === 'clock_in' ? '上班打卡' : '下班打卡'}
+                {!canPunch ? t('範圍外') : outing ? (action === 'clock_in' ? t('外出上班') : t('外出下班')) : action === 'clock_in' ? t('上班打卡') : t('下班打卡')}
               </Text>
             </Pressable>
           )}
@@ -128,16 +133,16 @@ export default function ClockScreen() {
 
         {/* 今日紀錄 */}
         <SoftCard colors={C.plainCard}>
-          <Eyebrow>今日紀錄</Eyebrow>
+          <Eyebrow>{t('今日紀錄')}</Eyebrow>
           <View style={{ height: 10 }} />
-          <InfoRow label="上班打卡" value={inAt ?? '--:--'} />
-          <InfoRow label="下班打卡" value={outAt ?? '--:--'} />
-          <InfoRow label="工時" value={hrs != null && hrs > 0 ? `${trim(hrs)} 小時` : '-'} />
+          <InfoRow label={t('上班打卡')} value={inAt ?? '--:--'} />
+          <InfoRow label={t('下班打卡')} value={outAt ?? '--:--'} />
+          <InfoRow label={t('工時')} value={hrs != null && hrs > 0 ? t('{n} 小時', { n: trim(hrs) }) : '-'} />
           <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>狀態</Text>
+            <Text style={styles.statusLabel}>{t('狀態')}</Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {String(today.data?.clock_in_mode) === 'outing' ? <StatusChip label="外出" color={C.info} /> : null}
-              <StatusChip label={String(today.data?.status || (inAt ? '正常' : '未打卡'))} color={statusColor(String(today.data?.status || ''))} />
+              {String(today.data?.clock_in_mode) === 'outing' ? <StatusChip label={t('外出')} color={C.info} /> : null}
+              <StatusChip label={tOr(today.data?.status, inAt ? t('正常') : t('未打卡'))} color={statusColor(String(today.data?.status || ''))} />
             </View>
           </View>
         </SoftCard>
@@ -167,10 +172,10 @@ function statusColor(s: string): string {
   if (s === '外出' || s === '正常' || s === '') return C.accent;
   return C.textSecondary;
 }
-function dateLabel(): string {
+function dateLabel({ lang, monthDayLabel, weekdayLong }: I18n): string {
   const d = new Date();
-  const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${wk}`;
+  // 中文：12 月 8 日　星期一；其他語言用 · 隔開
+  return `${monthDayLabel(d.getMonth() + 1, d.getDate())}${lang === 'zh' ? '　' : ' · '}${weekdayLong(d.getDay())}`;
 }
 
 const styles = StyleSheet.create({

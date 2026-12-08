@@ -71,9 +71,9 @@ export default function MoreScreen() {
 
   const { signOut } = useIdentity();
   const confirmLogout = () => {
-    Alert.alert('登出', '登出後要重新用 LINE 登入才能使用。', [
-      { text: '取消', style: 'cancel' },
-      { text: '登出', style: 'destructive', onPress: () => { signOut(); } },
+    Alert.alert(t('登出'), t('登出後要重新用 LINE 登入才能使用。'), [
+      { text: t('取消'), style: 'cancel' },
+      { text: t('登出'), style: 'destructive', onPress: () => { signOut(); } },
     ]);
   };
 
@@ -98,7 +98,7 @@ export default function MoreScreen() {
 
         <Pressable style={styles.logout} onPress={confirmLogout}>
           <Ionicons name="log-out-outline" size={20} color={C.danger} />
-          <Text style={styles.logoutText}>登出</Text>
+          <Text style={styles.logoutText}>{t('登出')}</Text>
         </Pressable>
       </View>
     </ScrollView>

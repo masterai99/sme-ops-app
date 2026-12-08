@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, EmptyState, Eyebrow, InfoRow, Loading, SectionLabel, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 // LIFF 端的餘額計算,原封搬過來(sme-ops-liff/src/lib/leaveBalanceCalc.js):
 // 全站以「小時」顯示(天數 ×8),特休正職也一律小時 —— 對齊 LIFF / web。
@@ -14,6 +15,7 @@ type Bal = {
 };
 
 export default function BalancesScreen() {
+  const t = useT();
   const api = useApi();
   const year = new Date().getFullYear();
 
@@ -47,18 +49,18 @@ export default function BalancesScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="假期與額度" />
+      <BackHeader title={t('假期與額度')} />
       <View style={{ paddingHorizontal: 18 }}>
-        <Text style={styles.sub}>特休依到職週年期、其餘依曆年計算 · 單位：小時</Text>
+        <Text style={styles.sub}>{t('特休依到職週年期、其餘依曆年計算 · 單位：小時')}</Text>
         {loading ? <Loading /> : (
           <>
             {/* 總計 —— 一律小時 */}
             <SoftCard colors={C.greenCard}>
-              <Eyebrow color={C.accent}>假期總覽</Eyebrow>
+              <Eyebrow color={C.accent}>{t('假期總覽')}</Eyebrow>
               <View style={styles.totalsRow}>
-                <Totals label="總額度" value={total} color={C.text} />
-                <Totals label="已用" value={used} color={C.orange} />
-                <Totals label="剩餘" value={remaining} color={C.green} />
+                <Totals label={t('總額度')} value={total} color={C.text} />
+                <Totals label={t('已用')} value={used} color={C.orange} />
+                <Totals label={t('剩餘')} value={remaining} color={C.green} />
               </View>
             </SoftCard>
 
@@ -66,16 +68,16 @@ export default function BalancesScreen() {
             {compData && num(compData.total_remaining) > 0 ? <CompCard comp={compData} /> : null}
 
             {/* 各假別 */}
-            <SectionLabel>各假別</SectionLabel>
+            <SectionLabel>{t('各假別')}</SectionLabel>
             {all.filter((b) => b.total > 0 || b.used > 0).length === 0 ? (
-              <EmptyState title="還沒有額度資料" hint="到職滿半年後才會有特休" />
+              <EmptyState title={t('還沒有額度資料')} hint={t('到職滿半年後才會有特休')} />
             ) : (
               all
                 .filter((b) => b.total > 0 || b.used > 0)
                 .map((b, i) => <BalanceRow key={b.label + i} b={b} />)
             )}
 
-            <Text style={styles.foot}>可休時數 = 總額度 − 已用 − 簽核中;實際以人資核定為準。</Text>
+            <Text style={styles.foot}>{t('可休時數 = 總額度 − 已用 − 簽核中;實際以人資核定為準。')}</Text>
           </>
         )}
       </View>
@@ -84,36 +86,42 @@ export default function BalancesScreen() {
 }
 
 function Totals({ label, value, color }: { label: string; value: number; color: string }) {
+  const t = useT();
   return (
     <View style={styles.totalBox}>
       <Text style={styles.totalLabel}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         <Text style={[styles.totalValue, { color }]}>{round1(value)}</Text>
-        <Text style={styles.totalUnit}>小時</Text>
+        <Text style={styles.totalUnit}>{t('小時')}</Text>
       </View>
     </View>
   );
 }
 
 function BalanceRow({ b }: { b: Bal }) {
+  const t = useT();
   const remain = (b.total || 0) - (b.used || 0);
-  const unit = b.isHours ? '小時' : '天';
+  const unit = b.isHours ? t('小時') : t('天');
   const canApply = b.notStarted ? 0 : Math.max(0, round1(remain - (b.pending || 0)));
-  const accent = b.notStarted ? C.orange : remain <= 0 ? C.danger : b.label === '特休' ? C.accent : C.green;
+  const accent = b.notStarted ? C.orange : remain <= 0 ? C.danger : b.label === '特休' ? C.accent : C.green; // i18n-ok：比對 leaveBalanceCalc 給的原文 label
   return (
     <SoftCard colors={C.plainCard} style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={[styles.dot, { backgroundColor: accent }]} />
-        <Text style={styles.rowLabel}>{b.label}</Text>
+        <Text style={styles.rowLabel}>{t(b.label)}</Text>
         <View style={{ flex: 1 }} />
-        <Text style={[styles.rowRemain, { color: accent }]}>剩 {round1(remain)}</Text>
+        <Text style={[styles.rowRemain, { color: accent }]}>{t('剩 {n}', { n: round1(remain) })}</Text>
         <Text style={styles.rowTotal}> / {round1(b.total)} {unit}</Text>
       </View>
       {b.notStarted ? (
-        <Text style={styles.rowNote}>期間尚未生效{b.effectiveFrom ? `（${String(b.effectiveFrom).slice(0, 10)} 起）` : ''}</Text>
+        <Text style={styles.rowNote}>
+          {b.effectiveFrom
+            ? t('期間尚未生效（{date} 起）', { date: String(b.effectiveFrom).slice(0, 10) })
+            : t('期間尚未生效')}
+        </Text>
       ) : (
         <Text style={styles.rowNote}>
-          簽核中 {round1(b.pending || 0)} {unit} · 可申請 {canApply} {unit}
+          {t('簽核中 {pending} {unit} · 可申請 {canApply} {unit}', { pending: round1(b.pending || 0), unit, canApply })}
         </Text>
       )}
     </SoftCard>
@@ -121,30 +129,38 @@ function BalanceRow({ b }: { b: Bal }) {
 }
 
 function CompCard({ comp }: { comp: Record<string, any> }) {
+  const t = useT();
   const remain = num(comp.total_remaining);
   const reserved = num(comp.total_reserved);
   const ledgers: any[] = Array.isArray(comp.ledgers) ? comp.ledgers : [];
   const soon = ledgers.filter((l) => num(l.days_to_expire) <= 30);
   return (
     <SoftCard>
-      <Eyebrow>補休餘額</Eyebrow>
+      <Eyebrow>{t('補休餘額')}</Eyebrow>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 10 }}>
         <Text style={styles.compValue}>{round1(remain)}</Text>
-        <Text style={styles.totalUnit}>小時</Text>
-        {reserved > 0 ? <Text style={styles.reserved}>簽核中 {round1(reserved)} 小時</Text> : null}
+        <Text style={styles.totalUnit}>{t('小時')}</Text>
+        {reserved > 0 ? <Text style={styles.reserved}>{t('簽核中 {n} 小時', { n: round1(reserved) })}</Text> : null}
       </View>
       {soon.length ? (
         <View style={styles.soonBox}>
           <Text style={styles.soonText}>
-            有 {soon.length} 筆 30 天內到期,共 {round1(soon.reduce((a, l) => a + num(l.hours_remaining), 0))} 小時
+            {t('有 {count} 筆 30 天內到期，共 {hours} 小時', {
+              count: soon.length,
+              hours: round1(soon.reduce((a, l) => a + num(l.hours_remaining), 0)),
+            })}
           </Text>
         </View>
       ) : null}
       {ledgers.slice(0, 8).map((l, i) => (
         <InfoRow
           key={i}
-          label={`${md(l.ot_date)} 加班`}
-          value={`剩 ${round1(num(l.hours_remaining))} 小時${l.expires_at ? ` · ${md(l.expires_at)} 到期` : ''}`}
+          label={t('{date} 加班', { date: md(l.ot_date) })}
+          value={
+            l.expires_at
+              ? `${t('剩 {n} 小時', { n: round1(num(l.hours_remaining)) })} · ${t('{date} 到期', { date: md(l.expires_at) })}`
+              : t('剩 {n} 小時', { n: round1(num(l.hours_remaining)) })
+          }
         />
       ))}
     </SoftCard>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState, InfoRow, Loading, PageHeader, PillButton, SectionLabel, SoftCard, StatusChip } from '@/components/kit';
+import { type I18n, useT } from '@/i18n';
 import { Api, Row } from '@/lib/api';
 import { useApi } from '@/lib/identity';
 import { leaveTypeName } from '@/lib/leaveCodes';
@@ -12,13 +13,14 @@ import { useAsync } from '@/lib/useAsync';
 // 分類列「一律顯示」（即使現在沒待簽的單也看得到結構）；件數>0 才顯示數字徽章。
 const CATS = Object.entries(Api.APPROVAL_BUCKETS).map(([bucket, cfg]) => ({
   bucket,
-  // chip 用短標籤，整排才排得下（資料層仍是原本的 label）
+  // chip 用短標籤，整排才排得下（資料層仍是原本的 label）；顯示時才過 t()
   label: cfg.label.replace('換班（待我同意）', '換班·同意').replace('換班（待我核准）', '換班·核准'),
 }));
 
 // 簽核中心 —— 主管專屬(底部中央鈕進來)。待我簽核／待確認的單都在這，核准或退回。
 export default function ApproveScreen() {
   const api = useApi();
+  const t = useT();
   const me = useAsync(() => api.me(), []);
   const pending = useAsync(() => api.listPending(), []);
 
@@ -40,9 +42,9 @@ export default function ApproveScreen() {
   const list = cat === 'all' ? allItems : allItems.filter((it) => String(it._bucket) === cat);
 
   const approve = (item: Row) => {
-    Alert.alert('確認核准', summary(item), [
-      { text: '取消', style: 'cancel' },
-      { text: '核准', onPress: () => run(item, true, null) },
+    Alert.alert(t('確認核准'), summary(item, t), [
+      { text: t('取消'), style: 'cancel' },
+      { text: t('核准'), onPress: () => run(item, true, null) },
     ]);
   };
 
@@ -51,7 +53,7 @@ export default function ApproveScreen() {
     setBusyId(key);
     try {
       const err = await api.decide(item, ok, why, empId);
-      if (err) Alert.alert(ok ? '核准失敗' : '退回失敗', err);
+      if (err) Alert.alert(ok ? t('核准失敗') : t('退回失敗'), t(err));
       else pending.reload();
     } finally {
       setBusyId(null);
@@ -73,24 +75,24 @@ export default function ApproveScreen() {
         style={{ flex: 1, backgroundColor: C.bg }}
         contentContainerStyle={{ paddingBottom: NAV_SPACE }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
-        <PageHeader eyebrow="待我簽核、待確認的單都在這" title="簽核中心" />
+        <PageHeader eyebrow={t('待我簽核、待確認的單都在這')} title={t('簽核中心')} />
 
         {/* 分類列 —— 一律顯示、自動換行整排攤開（不用左右滑，免得漏看） */}
         <View style={styles.catBar}>
-          <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
+          <CatChip label={t('全部')} count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
           {CATS.map((c) => (
-            <CatChip key={c.bucket} label={c.label} count={counts[c.bucket] || 0} on={cat === c.bucket} onPress={() => setCat(c.bucket)} />
+            <CatChip key={c.bucket} label={t(c.label)} count={counts[c.bucket] || 0} on={cat === c.bucket} onPress={() => setCat(c.bucket)} />
           ))}
         </View>
 
         <View style={{ paddingHorizontal: 18 }}>
           {pending.loading ? <Loading /> : allItems.length === 0 ? (
-            <EmptyState title="目前沒有待簽核的單" hint="有人送單上來時會出現在這裡" />
+            <EmptyState title={t('目前沒有待簽核的單')} hint={t('有人送單上來時會出現在這裡')} />
           ) : list.length === 0 ? (
-            <EmptyState title="這個分類沒有待簽核的單" />
+            <EmptyState title={t('這個分類沒有待簽核的單')} />
           ) : (
             <>
-              <SectionLabel>待我處理 · {list.length} 件</SectionLabel>
+              <SectionLabel>{t('待我處理')} · {t('{n} 件', { n: list.length })}</SectionLabel>
               {list.map((item) => (
                 <PendingCard
                   key={`${item._bucket}-${item.id}`}
@@ -108,20 +110,20 @@ export default function ApproveScreen() {
       <Modal visible={!!rejectFor} transparent animationType="slide" onRequestClose={() => setRejectFor(null)}>
         <Pressable style={styles.backdrop} onPress={() => setRejectFor(null)}>
           <Pressable style={styles.sheet}>
-            <Text style={styles.sheetTitle}>退回</Text>
-            {rejectFor ? <Text style={styles.sheetSub}>{summary(rejectFor)}</Text> : null}
+            <Text style={styles.sheetTitle}>{t('退回')}</Text>
+            {rejectFor ? <Text style={styles.sheetSub}>{summary(rejectFor, t)}</Text> : null}
             <TextInput
               value={reason}
               onChangeText={setReason}
-              placeholder="退回原因（必填，申請人會看到）"
+              placeholder={t('退回原因（必填，申請人會看到）')}
               placeholderTextColor={C.textMuted}
               multiline
               style={styles.input}
               autoFocus
             />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <View style={{ flex: 1 }}><PillButton label="取消" primary={false} expand onPress={() => setRejectFor(null)} /></View>
-              <View style={{ flex: 1 }}><PillButton label="送出退回" expand disabled={!reason.trim()} onPress={submitReject} /></View>
+              <View style={{ flex: 1 }}><PillButton label={t('取消')} primary={false} expand onPress={() => setRejectFor(null)} /></View>
+              <View style={{ flex: 1 }}><PillButton label={t('送出退回')} expand disabled={!reason.trim()} onPress={submitReject} /></View>
             </View>
           </Pressable>
         </Pressable>
@@ -145,19 +147,20 @@ function CatChip({ label, count, on, onPress }: { label: string; count: number; 
 }
 
 function PendingCard({ item, busy, onApprove, onReject }: { item: Row; busy: boolean; onApprove: () => void; onReject: () => void }) {
-  const applicant = item.employee ?? item.applicant_name ?? item.name ?? '申請人';
+  const t = useT();
+  const applicant = item.employee ?? item.applicant_name ?? item.name ?? t('申請人');
   return (
     <SoftCard colors={C.sandCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <StatusChip label={String(item._label)} color={C.warning} />
+        <StatusChip label={t(String(item._label))} color={C.warning} />
         <View style={{ flex: 1 }} />
-        <Text style={styles.waiting}>{waited(item)}</Text>
+        <Text style={styles.waiting}>{waited(item, t)}</Text>
       </View>
-      <Text style={styles.applicant}>{applicant} · {item._label}</Text>
-      <View style={{ marginTop: 8 }}>{fields(item)}</View>
+      <Text style={styles.applicant}>{applicant} · {t(String(item._label))}</Text>
+      <View style={{ marginTop: 8 }}>{fields(item, t)}</View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        <View style={{ flex: 1 }}><PillButton label="核准" expand busy={busy} onPress={onApprove} /></View>
-        <View style={{ flex: 1 }}><PillButton label="退回" primary={false} expand onPress={onReject} /></View>
+        <View style={{ flex: 1 }}><PillButton label={t('核准')} expand busy={busy} onPress={onApprove} /></View>
+        <View style={{ flex: 1 }}><PillButton label={t('退回')} primary={false} expand onPress={onReject} /></View>
       </View>
     </SoftCard>
   );
@@ -169,28 +172,28 @@ const LABELS: Record<string, string> = {
   store: '門市', correction_time: '補正時間', planned_resign_date: '預計離職', effective_date: '生效日',
 };
 
-function fields(item: Row) {
+function fields(item: Row, t: I18n['t']) {
   const out: React.ReactElement[] = [];
   for (const [k, label] of Object.entries(LABELS)) {
     let v = item[k];
     if (v == null || String(v).trim() === '' || String(v) === '0') continue;
-    if (k === 'type' || k === 'leave_type') v = leaveTypeName(v);
-    out.push(<InfoRow key={k} label={label} value={String(v)} />);
+    if (k === 'type' || k === 'leave_type') v = t(leaveTypeName(v));
+    out.push(<InfoRow key={k} label={t(label)} value={String(v)} />);
   }
-  return out.length ? out : <Text style={{ fontSize: 14, color: C.textSecondary }}>（無其他欄位）</Text>;
+  return out.length ? out : <Text style={{ fontSize: 14, color: C.textSecondary }}>{t('（無其他欄位）')}</Text>;
 }
 
-function summary(item: Row): string {
-  const applicant = item.employee ?? item.applicant_name ?? '申請人';
-  return `${applicant} 的${item._label}`;
+function summary(item: Row, t: I18n['t']): string {
+  const applicant = item.employee ?? item.applicant_name ?? t('申請人');
+  return t('{who} 的{kind}', { who: applicant, kind: t(String(item._label)) });
 }
-function waited(item: Row): string {
-  const t = item.created_at ?? item.start_date ?? item.date;
-  if (!t) return '';
-  const d = new Date(String(t));
+function waited(item: Row, t: I18n['t']): string {
+  const at = item.created_at ?? item.start_date ?? item.date;
+  if (!at) return '';
+  const d = new Date(String(at));
   if (isNaN(d.getTime())) return '';
   const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-  return days >= 1 ? `已等 ${days} 天` : '剛送出';
+  return days >= 1 ? t('已等 {n} 天', { n: days }) : t('剛送出');
 }
 
 const styles = StyleSheet.create({

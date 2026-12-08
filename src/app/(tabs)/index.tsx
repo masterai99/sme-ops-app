@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading } from '@/components/kit';
 import QuickClock from '@/components/QuickClock';
+import { useI18n, useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -28,9 +29,10 @@ const MENUS: Menu[] = [
   { emoji: '🎁', label: '我的福利', route: '/benefits', color: C.pink },
 ];
 
+/** 回傳問候語的翻譯鍵（帶 {name}），顯示時再過 t()。 */
 function greeting(): string {
   const h = new Date().getHours();
-  return h < 12 ? '早安' : h < 18 ? '午安' : '晚安';
+  return h < 12 ? '早安，{name}' : h < 18 ? '午安，{name}' : '晚安，{name}';
 }
 function hhmm(v: unknown): string | null {
   const s = String(v ?? '');
@@ -42,19 +44,20 @@ export default function HomeScreen() {
   const api = useApi();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t, locale } = useI18n();
 
   const me = useAsync(() => api.me(), []);
   const today = useAsync(() => api.todayAttendance(), []);
   const subs = useAsync(() => api.mySubmissions(), []);
 
   const outAt = hhmm(today.data?.clock_out);
-  const clockStatus = today.data ? (outAt ? '已下班' : '已上班') : '尚未打卡';
+  const clockStatus = today.data ? (outAt ? t('已下班') : t('已上班')) : t('尚未打卡');
   const clockColor = today.data ? (outAt ? C.green : C.accent) : C.orange;
 
   const openCount = useMemo(
     () => (subs.data ?? []).filter((r) => {
       const s = String(r.status ?? '');
-      return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中');
+      return s.includes('待') || s.includes('簽核中') || s.includes('申請中') || s.includes('處理中'); // i18n-ok 比對後端狀態，不顯示
     }).length,
     [subs.data],
   );
@@ -63,7 +66,7 @@ export default function HomeScreen() {
   const avatar = me.data?.avatar_url || me.data?.avatar;
   const dept = String(me.data?.dept ?? '');
   const position = String(me.data?.position ?? '');
-  const dateStr = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
+  const dateStr = new Date().toLocaleDateString(locale, { month: 'long', day: 'numeric', weekday: 'long' });
 
   const reloadAll = () => { me.reload(); today.reload(); subs.reload(); };
 
@@ -89,7 +92,7 @@ export default function HomeScreen() {
             </View>
           )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.greet}>{greeting()}，{name}</Text>
+            <Text style={styles.greet}>{t(greeting(), { name })}</Text>
             <Text style={styles.sub}>{dept}{position ? ` · ${position}` : ''}</Text>
             <Text style={styles.date}>{dateStr}</Text>
           </View>
@@ -97,11 +100,11 @@ export default function HomeScreen() {
 
         {/* 快速狀態列 */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-          <StatusBox dot={clockColor} label="出勤" value={clockStatus} valueColor={clockColor} onPress={() => router.push('/clock')} />
+          <StatusBox dot={clockColor} label={t('出勤')} value={clockStatus} valueColor={clockColor} onPress={() => router.push('/clock')} />
           <StatusBox
             dot={openCount > 0 ? C.orange : C.green}
-            label="我的單"
-            value={openCount > 0 ? `${openCount} 件處理中` : '都處理好了'}
+            label={t('我的單')}
+            value={openCount > 0 ? t('{n} 件處理中', { n: openCount }) : t('都處理好了')}
             valueColor={openCount > 0 ? C.orange : C.green}
             onPress={() => router.push('/submissions')}
           />
@@ -113,8 +116,8 @@ export default function HomeScreen() {
 
       {/* 功能選單 */}
       <View style={styles.menuHead}>
-        <Text style={styles.sectionTitle}>功能選單</Text>
-        <Text style={styles.menuCount}>{MENUS.length} 項功能</Text>
+        <Text style={styles.sectionTitle}>{t('功能選單')}</Text>
+        <Text style={styles.menuCount}>{t('{n} 項功能', { n: MENUS.length })}</Text>
       </View>
       <View style={styles.grid}>
         {MENUS.map((m) => <MenuTile key={m.route + m.label} item={m} />)}
@@ -143,6 +146,7 @@ function StatusBox({ dot, label, value, valueColor, onPress }: { dot: string; la
 
 function MenuTile({ item, manager = false }: { item: Menu; manager?: boolean }) {
   const router = useRouter();
+  const t = useT();
   return (
     <View style={styles.cell}>
       <Pressable
@@ -151,7 +155,7 @@ function MenuTile({ item, manager = false }: { item: Menu; manager?: boolean }) 
         <View style={[styles.tileIcon, { backgroundColor: dimFor(item.color), borderColor: item.color + '40' }]}>
           <Text style={{ fontSize: 23 }}>{item.emoji}</Text>
         </View>
-        <Text style={styles.tileLabel}>{item.label}</Text>
+        <Text style={styles.tileLabel}>{t(item.label)}</Text>
       </Pressable>
     </View>
   );

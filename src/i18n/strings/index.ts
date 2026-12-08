@@ -3,6 +3,10 @@ import { appStrings } from './app';
 import { approvalsStrings } from './approvals';
 import { clockStrings } from './clock';
 import { commonStrings } from './common';
+import { expoAttendanceStrings } from './expo-attendance';
+import { expoAuthStrings } from './expo-auth';
+import { expoPayrollStrings } from './expo-payroll';
+import { expoFormsStrings } from './expo-forms';
 import { expoClockStrings } from './expo-clock';
 import { expoDataStrings } from './expo-data';
 import { expoMeStrings } from './expo-me';
@@ -34,6 +38,10 @@ export const stringTables: Record<string, StringTable> = {
   'expo-team': expoTeamStrings,
   'expo-me': expoMeStrings,
   'expo-data': expoDataStrings,
+  'expo-attendance': expoAttendanceStrings,
+  'expo-auth': expoAuthStrings,
+  'expo-payroll': expoPayrollStrings,
+  'expo-forms': expoFormsStrings,
   common: commonStrings,
 };
 

@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackHeader, Eyebrow, InfoRow, Loading, SoftCard } from '@/components/kit';
+import { useT } from '@/i18n';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -10,6 +11,7 @@ import { useAsync } from '@/lib/useAsync';
 // 其餘人事欄位向 liff_get_employee_detail 撈（權限 nav.org.employees + 同組織，不含薪資/證件）。
 export default function EmployeeDetailScreen() {
   const p = useLocalSearchParams<{ id?: string; name?: string; name_en?: string; position?: string; dept?: string; store?: string }>();
+  const t = useT();
   const api = useApi();
   const empId = Number(p.id);
 
@@ -24,7 +26,7 @@ export default function EmployeeDetailScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <BackHeader title="員工資料" />
+      <BackHeader title={t('員工資料')} />
       <View style={{ paddingHorizontal: 18 }}>
         {/* 個人卡 */}
         <SoftCard colors={C.greenCard}>
@@ -35,31 +37,31 @@ export default function EmployeeDetailScreen() {
               {nameEn ? <Text style={styles.nameEn}>{nameEn}</Text> : null}
               <Text style={styles.sub}>{[position, dept].filter(Boolean).join('　·　') || '—'}</Text>
             </View>
-            {d.status ? <View style={styles.statusChip}><Text style={styles.statusText}>{String(d.status)}</Text></View> : null}
+            {d.status ? <View style={styles.statusChip}><Text style={styles.statusText}>{t(String(d.status))}</Text></View> : null}
           </View>
         </SoftCard>
 
         {/* 基本資料 */}
         <SoftCard colors={C.plainCard}>
-          <Eyebrow>基本資料</Eyebrow>
+          <Eyebrow>{t('基本資料')}</Eyebrow>
           <View style={{ height: 8 }} />
-          <InfoRow label="員工編號" value={val(d.employee_number) || (p.id ? `#${p.id}` : '—')} />
-          <InfoRow label="職位" value={position || '—'} />
-          <InfoRow label="部門" value={dept || '—'} />
-          <InfoRow label="門市" value={store || '—'} />
-          {val(d.employment_type) ? <InfoRow label="聘用類型" value={val(d.employment_type)} /> : null}
-          {val(d.join_date) ? <InfoRow label="到職日" value={ymd(d.join_date)} /> : null}
-          {val(d.gender) ? <InfoRow label="性別" value={val(d.gender)} /> : null}
-          {val(d.nationality) ? <InfoRow label="國籍" value={val(d.nationality)} /> : null}
-          {val(d.supervisor) ? <InfoRow label="直屬主管" value={val(d.supervisor)} /> : null}
+          <InfoRow label={t('員工編號')} value={val(d.employee_number) || (p.id ? `#${p.id}` : '—')} />
+          <InfoRow label={t('職位')} value={position || '—'} />
+          <InfoRow label={t('部門')} value={dept || '—'} />
+          <InfoRow label={t('門市')} value={store || '—'} />
+          {val(d.employment_type) ? <InfoRow label={t('聘用類型')} value={t(val(d.employment_type))} /> : null}
+          {val(d.join_date) ? <InfoRow label={t('到職日')} value={ymd(d.join_date)} /> : null}
+          {val(d.gender) ? <InfoRow label={t('性別')} value={t(val(d.gender))} /> : null}
+          {val(d.nationality) ? <InfoRow label={t('國籍')} value={t(val(d.nationality))} /> : null}
+          {val(d.supervisor) ? <InfoRow label={t('直屬主管')} value={val(d.supervisor)} /> : null}
         </SoftCard>
 
         {/* 聯絡方式 */}
         {(val(d.phone) || val(d.email)) ? (
           <SoftCard colors={C.plainCard}>
-            <Eyebrow>聯絡方式</Eyebrow>
+            <Eyebrow>{t('聯絡方式')}</Eyebrow>
             <View style={{ height: 8 }} />
-            {val(d.phone) ? <InfoRow label="電話" value={val(d.phone)} /> : null}
+            {val(d.phone) ? <InfoRow label={t('電話')} value={val(d.phone)} /> : null}
             {val(d.email) ? <InfoRow label="Email" value={val(d.email)} /> : null}
           </SoftCard>
         ) : null}
@@ -67,16 +69,16 @@ export default function EmployeeDetailScreen() {
         {/* 緊急聯絡人 */}
         {(val(d.emergency_name) || val(d.emergency_phone)) ? (
           <SoftCard colors={C.plainCard}>
-            <Eyebrow>緊急聯絡人</Eyebrow>
+            <Eyebrow>{t('緊急聯絡人')}</Eyebrow>
             <View style={{ height: 8 }} />
-            {val(d.emergency_name) ? <InfoRow label="姓名" value={val(d.emergency_name)} /> : null}
-            {val(d.emergency_phone) ? <InfoRow label="電話" value={val(d.emergency_phone)} /> : null}
+            {val(d.emergency_name) ? <InfoRow label={t('姓名')} value={val(d.emergency_name)} /> : null}
+            {val(d.emergency_phone) ? <InfoRow label={t('電話')} value={val(d.emergency_phone)} /> : null}
           </SoftCard>
         ) : null}
 
         {detail.loading ? <Loading /> : null}
         {!detail.loading && !detail.data ? (
-          <Text style={styles.foot}>讀不到完整人事資料（需要員工資料權限，或此員不在你的組織）。</Text>
+          <Text style={styles.foot}>{t('讀不到完整人事資料（需要員工資料權限，或此員不在你的組織）。')}</Text>
         ) : null}
       </View>
     </ScrollView>
