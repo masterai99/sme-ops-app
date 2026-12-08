@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "SME Ops HR",
+  "NSLocationWhenInUseUsageDescription": "僅在您上下班打卡時讀取位置，用來確認您在門市允許的打卡範圍內。",
+  "NSFaceIDUsageDescription": "查看薪資單前使用 Face ID 驗證是您本人，保護您的薪資資料。"
+}

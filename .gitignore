@@ -46,3 +46,6 @@ example
 # Firebase service account (FCM V1) — never commit
 *-firebase-adminsdk-*.json
 service-account*.json
+
+# EAS local iOS signing (secrets live in ../sme-ops-ios-credentials)
+credentials.json

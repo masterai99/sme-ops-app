@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "SME Ops HR",
+  "NSLocationWhenInUseUsageDescription": "SME Ops HR checks your location only when you clock in or out, to confirm you are within the allowed range of your store.",
+  "NSFaceIDUsageDescription": "SME Ops HR uses Face ID to verify it's you before showing your payslip."
+}

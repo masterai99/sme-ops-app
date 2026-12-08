@@ -16,9 +16,33 @@
     "production": {
       "autoIncrement": true,
       "channel": "production"
+    },
+    "store-test": {
+      "environment": "production",
+      "autoIncrement": true,
+      "channel": "store-test",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      },
+      "ios": {
+        "credentialsSource": "local"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "store-test": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {
+        "ascAppId": "6844444532",
+        "appleTeamId": "SR3FDVY4V9",
+        "ascApiKeyPath": "../sme-ops-ios-credentials/AuthKey_C9K24MT2MP.p8",
+        "ascApiKeyIssuerId": "5ef2bd5c-56ad-45a7-9aee-de5cef403ac8",
+        "ascApiKeyId": "C9K24MT2MP"
+      }
+    }
   }
 }

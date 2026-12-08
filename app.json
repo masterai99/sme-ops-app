@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "sme-ops-expo",
+    "name": "SME Ops HR",
     "slug": "sme-ops-expo",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,7 +9,15 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.smeops.hr"
+      "bundleIdentifier": "com.smeops.hr",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
+      },
+      "supportsTablet": false
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +27,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.smeops.hr"
+      "package": "com.smeops.hr",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
     },
     "web": {
       "output": "server",
@@ -54,6 +68,25 @@
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#2F6B52"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "僅在您上下班打卡時讀取位置，用來確認您在門市允許的打卡範圍內。",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "查看薪資單前使用 Face ID 驗證是您本人，保護您的薪資資料。"
+        }
       ]
     ],
     "experiments": {
@@ -76,6 +109,10 @@
     },
     "updates": {
       "url": "https://u.expo.dev/151ad591-2a46-4579-ac0d-68a84c2e61c0"
+    },
+    "locales": {
+      "en": "./assets/locales/en.json",
+      "zh-Hant": "./assets/locales/zh-Hant.json"
     }
   }
 }
