@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BackHeader, EmptyState, Loading } from '@/components/kit';
 import { useApi } from '@/lib/identity';
@@ -68,8 +69,14 @@ export default function EmployeesScreen() {
 }
 
 function Row({ e }: { e: Record<string, any> }) {
+  const router = useRouter();
+  const go = () => router.push({
+    pathname: '/employee/[id]',
+    params: { id: String(e.id), name: String(e.name ?? ''), name_en: String(e.name_en ?? ''),
+      position: String(e.position ?? ''), dept: String(e.dept ?? ''), store: String(e.store ?? '') },
+  });
   return (
-    <View style={styles.row}>
+    <Pressable style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]} onPress={go}>
       <View style={styles.avatar}>
         <Text style={{ fontSize: 16, fontWeight: '700', color: C.accent }}>{String(e.name ?? '?').slice(0, 1)}</Text>
       </View>
@@ -77,7 +84,8 @@ function Row({ e }: { e: Record<string, any> }) {
         <Text style={styles.name}>{String(e.name ?? '')}{e.name_en ? `　${e.name_en}` : ''}</Text>
         <Text style={styles.meta}>{[e.position, e.dept].filter(Boolean).join('　·　') || '—'}</Text>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={C.textMuted} />
+    </Pressable>
   );
 }
 
