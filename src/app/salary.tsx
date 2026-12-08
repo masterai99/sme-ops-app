@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -143,7 +144,21 @@ function SalaryList() {
 }
 
 function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean }) {
+  const api = useApi();
   const [open, setOpen] = useState(!!open0);
+  const [confirmed, setConfirmed] = useState(!!r.confirmed);
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(r.confirmed_at ?? null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const doConfirm = async () => {
+    if (confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      const res = await api.confirmSalary(Number(r.id));
+      if (res.ok) { setConfirmed(true); setConfirmedAt(res.confirmed_at ?? new Date().toISOString()); }
+    } finally { setConfirmBusy(false); }
+  };
+
   const customSum = Array.isArray(r.custom_allowances)
     ? r.custom_allowances.reduce((a: number, c: any) => a + num(c?.amount ?? c?.value ?? c), 0) : 0;
   const sumIn = EARNINGS.reduce((a, [k]) => a + num(r[k]), 0) + customSum;
@@ -179,6 +194,20 @@ function Payslip({ r, open: open0 }: { r: Record<string, any>; open?: boolean })
           <Row label="扣款合計" v={totalDed} minus bold />
           <View style={styles.divider} />
           <Row label="實發薪資" v={net} bold big />
+
+          {/* 薪資確認 */}
+          <View style={{ height: 16 }} />
+          {confirmed ? (
+            <View style={styles.confirmedRow}>
+              <Ionicons name="checkmark-circle" size={18} color={C.green} />
+              <Text style={styles.confirmedText}>已確認{confirmedAt ? `　${String(confirmedAt).slice(0, 10)}` : ''}</Text>
+            </View>
+          ) : (
+            <>
+              <PillButton label={confirmBusy ? '確認中…' : '確認薪資無誤'} expand busy={confirmBusy} onPress={doConfirm} />
+              <Text style={styles.confirmHint}>確認後代表你已核對這個月的薪資內容。</Text>
+            </>
+          )}
         </View>
       ) : null}
     </SoftCard>
@@ -218,6 +247,9 @@ const styles = StyleSheet.create({
   pinLabel: { fontSize: 14, fontWeight: '700', color: C.textSecondary, textAlign: 'center' },
   pinHint: { fontSize: 12, color: C.textMuted, textAlign: 'center', marginTop: 5, marginBottom: 14 },
   pinInput: { height: 50, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingHorizontal: 16, fontSize: 18, letterSpacing: 6, textAlign: 'center', color: C.text },
+  confirmedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 12, backgroundColor: C.greenDim },
+  confirmedText: { fontSize: 14, fontWeight: '700', color: C.green },
+  confirmHint: { fontSize: 11.5, color: C.textMuted, textAlign: 'center', marginTop: 8 },
   period: { fontSize: 13.5, fontWeight: '600', color: C.textMuted },
   net: { fontSize: 27, fontWeight: '800', color: C.text, letterSpacing: -1, marginTop: 6 },
   divider: { height: 1, backgroundColor: C.border, marginVertical: 12 },

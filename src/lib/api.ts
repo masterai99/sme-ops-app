@@ -202,10 +202,18 @@ export class Api {
   }
 
   /** 已發布薪資單（salary_records，每月一筆）。liff_get_my_payroll_records 是空的/舊表，
-   *  真正發給員工的薪資在這支（含 month / net_salary / 各加減項）。回裸陣列。 */
+   *  真正發給員工的薪資在這支（含 month / net_salary / 各加減項 / confirmed）。回裸陣列。 */
   async salaryRecords(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_my_salary');
     return rows(data);
+  }
+
+  /** 員工確認某月薪資無誤。回 { ok, confirmed_at?, error? }。 */
+  async confirmSalary(id: number): Promise<{ ok: boolean; confirmed_at?: string; error?: string }> {
+    const { data, error } = await this.rpc('liff_confirm_my_salary', { p_id: id });
+    if (error) return { ok: false, error: error.message };
+    const d = data as any;
+    return { ok: !!d?.ok, confirmed_at: d?.confirmed_at, error: d?.error };
   }
 
   // ── 我送出的單 ──────────────────────────────────────────────────────
