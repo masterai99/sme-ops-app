@@ -592,6 +592,35 @@ export class Api {
     return rows(data?.certificates);
   }
 
+  // ── 招募 ────────────────────────────────────────────────────────────
+  /** 招募 hub（面試官/招募者視角）：待打分面試 / 即將面試 / 我的候選人。 */
+  async recruitmentHub(): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_recruitment_hub');
+    return data && typeof data === 'object' ? (data as Row) : null;
+  }
+
+  /** 面試明細 + 評核模板維度（填評核用）。回 {candidate, interview, evaluation_template, job} 或 {error}。 */
+  async interviewDetail(interviewId: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_interview_detail', { p_interview_id: interviewId });
+    return data && typeof data === 'object' ? (data as Row) : null;
+  }
+
+  /** 送出面試評核。回 {ok} 或錯誤字串。 */
+  async submitInterviewEval(interviewId: number, scores: Row, score: number, result: string, note: string | null): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_submit_interview_eval', {
+      p_interview_id: interviewId, p_scores: scores, p_score: score, p_result: result, p_note: note,
+    });
+    if (error) return (error as any).message ?? '送出失敗';
+    if (data && typeof data === 'object' && data.ok === false) return String(data.error ?? '送出失敗');
+    return null;
+  }
+
+  /** 候選人明細 + 歷次面試。回 {candidate, job, evaluation_template, interviews} 或 {error}。 */
+  async candidateDetail(candidateId: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_get_candidate_detail', { p_candidate_id: candidateId });
+    return data && typeof data === 'object' ? (data as Row) : null;
+  }
+
   // ── 換班 ────────────────────────────────────────────────────────────
   /** 某天我可以換給誰（同門市、當天也有班的同事）。 */
   async swapCandidates(date: string): Promise<Row[]> {

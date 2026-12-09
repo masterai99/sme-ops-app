@@ -53,7 +53,7 @@ const CATALOG: Section[] = [
       { label: '排班管理', icon: 'create-outline', code: 'nav.schedule.basic' },
       { label: '人事管理', icon: 'id-card-outline', code: 'nav.hr' },
       { label: '員工資料', icon: 'person-outline', code: 'nav.org.employees', route: '/employees', ready: true },
-      { label: '招募', icon: 'person-add-outline', code: 'nav.talent' },
+      { label: '招募', icon: 'person-add-outline', code: 'nav.talent', route: '/recruitment', ready: true },
     ],
   },
 ];
