@@ -244,5 +244,5 @@ export const FORM_CATALOG: FormSpec[] = [
   { id: 'resignation', title: '離職申請', group: '人事', ready: true },
   { id: 'loa', title: '留職停薪', group: '人事', ready: true },
   { id: 'transfer', title: '人事異動', group: '人事', code: 'nav.hr', ready: true },
-  { id: 'headcount', title: '人力需求單', group: '人事', code: 'nav.hr', ready: false },
+  { id: 'headcount', title: '人力需求單', group: '人事', code: 'nav.hr', ready: true },
 ];
