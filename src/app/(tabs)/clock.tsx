@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Eyebrow, InfoRow, Loading, PageHeader, SoftCard, StatusChip } from '@/components/kit';
@@ -15,6 +16,7 @@ const MODES = [
 export default function ClockScreen() {
   const { me, today, hasStores, time, locState, nearest, isInRange, canPunch,
     inAt, outAt, done, action, busy, outing, setOuting, getLocation, punch } = useClock();
+  const router = useRouter();
 
   if (me.loading) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 80 }}><Loading /></View>;
 
@@ -24,7 +26,22 @@ export default function ClockScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
-      <PageHeader eyebrow={dateLabel()} title="打卡" />
+      <PageHeader
+        eyebrow={dateLabel()}
+        title="打卡"
+        right={
+          <View style={styles.headActions}>
+            <Pressable onPress={() => router.push('/attendance')} style={styles.headBtn} hitSlop={6}>
+              <Ionicons name="document-text-outline" size={15} color={C.accent} />
+              <Text style={styles.headBtnText}>紀錄</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/attendance-issues')} style={styles.headBtn} hitSlop={6}>
+              <Ionicons name="alert-circle-outline" size={15} color={C.warning} />
+              <Text style={[styles.headBtnText, { color: C.warning }]}>異常</Text>
+            </Pressable>
+          </View>
+        }
+      />
 
       <View style={{ paddingHorizontal: 18 }}>
         {/* 置中大時鐘 */}
@@ -174,6 +191,9 @@ function dateLabel(): string {
 }
 
 const styles = StyleSheet.create({
+  headActions: { flexDirection: 'row', gap: 8 },
+  headBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 11, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  headBtnText: { fontSize: 12.5, fontWeight: '700', color: C.accent },
   clock: { fontSize: 56, fontWeight: '800', color: C.blue, letterSpacing: -1, textAlign: 'center', marginTop: 6, marginBottom: 18, fontVariant: ['tabular-nums'] },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   cardHeadText: { fontSize: 13.5, fontWeight: '700', color: C.textSecondary },

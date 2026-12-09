@@ -170,13 +170,17 @@ export function BackHeader({ title, right }: { title: string; right?: React.Reac
   );
 }
 
-/** 大標頁首（分頁頁用，無返回鍵）。 */
-export function PageHeader({ eyebrow, title }: { eyebrow?: string; title: string }) {
+/** 大標頁首（分頁頁用，無返回鍵）。right 槽擺在標題右側（如打卡頁的紀錄/異常入口）。 */
+export function PageHeader({ eyebrow, title, right }: { eyebrow?: string; title: string; right?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, marginBottom: 6 }}>
       {eyebrow ? <Text style={{ fontSize: 13, color: C.textMuted }}>{eyebrow}</Text> : null}
-      <Text style={styles.pageTitle}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <Text style={styles.pageTitle}>{title}</Text>
+        <View style={{ flex: 1 }} />
+        {right}
+      </View>
     </View>
   );
 }
