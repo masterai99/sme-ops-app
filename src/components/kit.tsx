@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -321,4 +323,54 @@ const styles = StyleSheet.create({
   stepName: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
   stepTime: { fontSize: 12, color: C.textMuted, marginTop: 2 },
   stepReason: { fontSize: 13, color: C.danger, marginTop: 4 },
+});
+
+// 下拉選單（框 + 底部彈出可捲清單）—— 選項多時用，取代易漏看的水平捲動。
+// options: [value, label][]。value 以字串比對。
+export function SheetSelect({
+  options, value, onChange, accent = C.accent, placeholder = '請選擇',
+}: {
+  options: [string, string][];
+  value?: string;
+  onChange: (v: string) => void;
+  accent?: string;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const label = options.find(([v]) => v === value)?.[1];
+  return (
+    <>
+      <Pressable style={sheetStyles.box} onPress={() => setOpen(true)}>
+        <Text style={[sheetStyles.boxText, { color: label ? C.text : C.textMuted }]} numberOfLines={1}>{label ?? placeholder}</Text>
+        <Ionicons name="chevron-down" size={20} color={C.textMuted} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Pressable style={sheetStyles.backdrop} onPress={() => setOpen(false)}>
+          <View style={sheetStyles.sheet}>
+            <View style={sheetStyles.handle} />
+            <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingBottom: 8 }}>
+              {options.map(([val, l]) => {
+                const on = val === value;
+                return (
+                  <Pressable key={val} style={sheetStyles.item} onPress={() => { onChange(val); setOpen(false); }}>
+                    <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? '700' : '500', color: on ? accent : C.textSecondary }}>{l}</Text>
+                    {on ? <Ionicons name="checkmark" size={19} color={accent} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+const sheetStyles = StyleSheet.create({
+  box: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 16, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  boxText: { flex: 1, fontSize: 15, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 28 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border, marginBottom: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border },
 });

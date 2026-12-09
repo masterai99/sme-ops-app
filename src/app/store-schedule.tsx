@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BackHeader, EmptyState, Loading, SoftCard } from '@/components/kit';
+import { BackHeader, EmptyState, Loading, SheetSelect, SoftCard } from '@/components/kit';
 import { useApi } from '@/lib/identity';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
@@ -44,19 +44,16 @@ export default function StoreScheduleScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
       <BackHeader title="排班管理" />
       <View style={{ paddingHorizontal: 18 }}>
-        {/* 門市選擇 */}
+        {/* 門市選擇（下拉，門市多也不漏看） */}
         {stores.loading ? <Loading /> : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-            {(stores.data ?? []).map((s) => {
-              const on = Number(s.id) === sid;
-              return (
-                <Pressable key={String(s.id)} onPress={() => setStoreId(Number(s.id))}
-                  style={[styles.storeChip, { backgroundColor: on ? C.text : C.surface, borderColor: on ? C.text : C.border }]}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: on ? C.white : C.textSecondary }}>{String(s.name)}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <View style={{ marginBottom: 12 }}>
+            <SheetSelect
+              options={(stores.data ?? []).map((s): [string, string] => [String(s.id), String(s.name)])}
+              value={sid != null ? String(sid) : undefined}
+              placeholder="選擇門市"
+              onChange={(v) => setStoreId(Number(v))}
+            />
+          </View>
         )}
 
         {/* 週切換 */}
@@ -134,7 +131,6 @@ function addDays(d: Date, n: number): Date { const x = new Date(d); x.setDate(x.
 function mondayOf(d: Date): Date { const x = new Date(d); const dow = x.getDay(); x.setDate(x.getDate() - ((dow + 6) % 7)); x.setHours(0, 0, 0, 0); return x; }
 
 const styles = StyleSheet.create({
-  storeChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
   weekBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   arrow: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 24, color: C.text, lineHeight: 28 },
