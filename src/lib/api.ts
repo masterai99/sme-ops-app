@@ -84,6 +84,13 @@ export class Api {
     return out;
   }
 
+  /** 人力儀表板（主管/人資）。liff_hr_dashboard 回 {ok,scope,today,alerts,stats}。
+   *  p_store=null → 依身分自動定範圍（admin 全公司、主管自己門市群）。 */
+  async hrDashboard(store: string | null = null): Promise<Row | null> {
+    const { data } = await this.rpc('liff_hr_dashboard', { p_store: store });
+    return data && typeof data === 'object' ? (data as Row) : null;
+  }
+
   // ── 打卡 / 出勤 ─────────────────────────────────────────────────────
   /** 出勤「工作日」：凌晨 6 點前算前一天（夜班跨午夜）。 */
   static workDay(now = new Date()): string {

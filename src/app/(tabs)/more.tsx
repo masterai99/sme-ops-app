@@ -49,7 +49,7 @@ const CATALOG: Section[] = [
   {
     title: '主管',
     items: [
-      { label: '團隊出勤', icon: 'people-outline', code: 'nav.dashboard' },
+      { label: '團隊出勤', icon: 'people-outline', code: 'nav.dashboard', route: '/team', ready: true },
       { label: '排班管理', icon: 'create-outline', code: 'nav.schedule.basic' },
       { label: '人事管理', icon: 'id-card-outline', code: 'nav.hr' },
       { label: '員工資料', icon: 'person-outline', code: 'nav.org.employees', route: '/employees', ready: true },
