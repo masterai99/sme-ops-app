@@ -536,6 +536,62 @@ export class Api {
     return null;
   }
 
+  /** 課程內頁：章節/單元/進度/測驗繳交狀態。回 liff_lms_course_detail 的物件。 */
+  async courseDetail(courseId: number): Promise<Row | null> {
+    const { data } = await this.rpc('liff_lms_course_detail', { p_course_id: courseId });
+    return data && typeof data === 'object' ? (data as Row) : null;
+  }
+
+  /** 標記單元完成。回 {ok, course_completed, tier} 或 error。 */
+  async completeLesson(lessonId: number): Promise<Row> {
+    const { data, error } = await this.rpc('liff_lms_complete_lesson', { p_lesson_id: lessonId });
+    if (error) return { ok: false, error: (error as any).message ?? '操作失敗' };
+    return (data && typeof data === 'object' ? data : { ok: false, error: '操作失敗' }) as Row;
+  }
+
+  /** 送出測驗（客觀題自動計分）。回 {ok, course_completed, tier}。 */
+  async submitQuiz(lessonId: number, score: number, passed: boolean): Promise<Row> {
+    const { data, error } = await this.rpc('liff_lms_submit_quiz', { p_lesson_id: lessonId, p_score: score, p_passed: passed });
+    if (error) return { ok: false, error: (error as any).message ?? '提交失敗' };
+    return (data && typeof data === 'object' ? data : { ok: false, error: '提交失敗' }) as Row;
+  }
+
+  /** 送出含申論的測驗 → 後台批閱。 */
+  async submitQuizReview(lessonId: number, answers: any[], autoPoints: number, totalPoints: number): Promise<Row> {
+    const { data, error } = await this.rpc('liff_lms_submit_quiz_review', {
+      p_lesson_id: lessonId, p_answers: answers, p_auto_points: autoPoints, p_total_points: totalPoints,
+    });
+    if (error) return { ok: false, error: (error as any).message ?? '提交失敗' };
+    return (data && typeof data === 'object' ? data : { ok: false, error: '提交失敗' }) as Row;
+  }
+
+  /** 繳交作業：上傳檔到 storage(lms-uploads) → liff_lms_submit_assignment。回 null 成功，否則錯誤。 */
+  async submitAssignment(lessonId: number, file: Attachment): Promise<string | null> {
+    try {
+      const safe = (file.name || 'file').replace(/[/\?#%]+/g, '_').replace(/\s+/g, '_');
+      const path = `liff/${lessonId}/${Date.now()}-${safe}`;
+      const { error: upErr } = await supabase.storage.from('lms-uploads').upload(path, b64ToBytes(file.base64), {
+        cacheControl: '3600', upsert: true, contentType: file.mime || 'image/jpeg',
+      });
+      if (upErr) return (upErr as any).message ?? '上傳失敗';
+      const { data: pub } = supabase.storage.from('lms-uploads').getPublicUrl(path);
+      const { data, error } = await this.rpc('liff_lms_submit_assignment', {
+        p_lesson_id: lessonId, p_file_url: pub?.publicUrl ?? '', p_file_name: file.name,
+      });
+      if (error) return (error as any).message ?? '提交失敗';
+      if (data && typeof data === 'object' && data.ok === false) return String(data.error ?? '提交失敗');
+      return null;
+    } catch (e: any) {
+      return e?.message ?? '上傳失敗';
+    }
+  }
+
+  /** 我的結業證書。 */
+  async myCertificates(): Promise<Row[]> {
+    const { data } = await this.rpc('liff_lms_my_certificates');
+    return rows(data?.certificates);
+  }
+
   // ── 換班 ────────────────────────────────────────────────────────────
   /** 某天我可以換給誰（同門市、當天也有班的同事）。 */
   async swapCandidates(date: string): Promise<Row[]> {
