@@ -50,8 +50,8 @@ const CATALOG: Section[] = [
     title: '主管',
     items: [
       { label: '團隊出勤', icon: 'people-outline', code: 'nav.dashboard', route: '/team', ready: true },
-      { label: '排班管理', icon: 'create-outline', code: 'nav.schedule.basic' },
-      { label: '人事管理', icon: 'id-card-outline', code: 'nav.hr' },
+      { label: '排班管理', icon: 'create-outline', code: 'nav.schedule.basic', route: '/store-schedule', ready: true },
+      { label: '團隊請假', icon: 'id-card-outline', code: 'nav.hr', route: '/team-leaves', ready: true },
       { label: '員工資料', icon: 'person-outline', code: 'nav.org.employees', route: '/employees', ready: true },
       { label: '招募', icon: 'person-add-outline', code: 'nav.talent', route: '/recruitment', ready: true },
     ],

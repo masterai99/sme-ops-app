@@ -621,6 +621,18 @@ export class Api {
     return data && typeof data === 'object' ? (data as Row) : null;
   }
 
+  // ── 主管：團隊假勤 / 門市班表 ─────────────────────────────────────────
+  /** 門市清單（下拉用）。 */
+  async stores(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_stores')).data);
+  }
+
+  /** 唯讀：某門市某期間班表（主管查看）。回班表列陣列。 */
+  async storeSchedule(storeId: number, start: string, end: string): Promise<Row[]> {
+    const { data } = await this.rpc('liff_view_store_schedule', { p_store_id: storeId, p_start: start, p_end: end });
+    return rows(data);
+  }
+
   // ── 換班 ────────────────────────────────────────────────────────────
   /** 某天我可以換給誰（同門市、當天也有班的同事）。 */
   async swapCandidates(date: string): Promise<Row[]> {
