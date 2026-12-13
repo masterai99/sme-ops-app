@@ -82,7 +82,8 @@ export default function MoreScreen() {
       <PageHeader eyebrow={t('你有權限的功能')} title={(me.data?.name as string) ?? t('我的')} />
       <View style={{ paddingHorizontal: 18 }}>
         {CATALOG.map((sec) => {
-          const visible = sec.items.filter((e) => has(e.code));
+          // 還沒做好的功能不顯示 —— 「施工中」格子送審會被當成未完成的 App（Apple 2.1）
+          const visible = sec.items.filter((e) => has(e.code) && e.ready && e.route);
           if (!visible.length) return null;
           return (
             <View key={sec.title}>

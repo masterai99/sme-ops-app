@@ -24,7 +24,7 @@ const MENUS: Menu[] = [
   { emoji: '🔧', label: '補打卡', route: '/form/correction', color: C.purple },
   { emoji: '🏖️', label: '假期餘額', route: '/balances', color: C.green },
   { emoji: '🛡️', label: '簽核狀態', route: '/submissions', color: C.purple },
-  { emoji: '🧾', label: '報帳', route: '/form/expense', color: C.yellow },
+  // 報帳：FORM_DEFS 還沒有 expense，先不放格子（點了會是「找不到這張表單」，送審會被當成壞掉的功能）
   { emoji: '📁', label: '公司文件', route: '/documents', color: C.blue },
   { emoji: '🎁', label: '我的福利', route: '/benefits', color: C.pink },
 ];

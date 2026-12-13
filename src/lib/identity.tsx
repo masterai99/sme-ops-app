@@ -15,8 +15,6 @@ import { Api } from './api';
 const KEY_ID = 'line_user_id';
 const KEY_NAME = 'line_display_name';
 
-// 劉家君 #75 —— 開發手動登入的預設身分（有排班/打卡/請假資料，適合對照）。
-export const DEV_LINE_USER_ID = 'U87f400407d0b4495478ca7e40fced22b';
 
 type IdentityValue = {
   lineUserId: string | null; // null = 尚未登入
