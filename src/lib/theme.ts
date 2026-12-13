@@ -1,5 +1,6 @@
-// 色票 —— 對齊 LIFF 淺色主題(sme-ops-liff/src/index.css [data-theme=light])：
-// 淺灰底、白卡、青(cyan)為主色。沿用原本 token 名，換值即可讓所有畫面一起換皮。
+// 色票 —— 淺灰底、白卡、01hr 品牌墨綠(#2F6B52)為主色。
+// 沿用原本 token 名，換值即可讓所有畫面一起換皮。
+// 注意：accent（品牌綠）與 green（#059669，語意上的「成功／已核准」）是兩個不同的色，別合併。
 export const C = {
   bg: '#F0F2F5',
   bg2: '#E4E7EC',
@@ -14,7 +15,7 @@ export const C = {
   textSecondary: '#475569', // t2
   textMuted: '#64748B', // t3
 
-  accent: '#0891B2', // cyan —— LIFF 主色（淺色）
+  accent: '#2F6B52', // 墨綠 —— 01hr 品牌主色（與 App 圖示同色）
   blue: '#2563EB',
   purple: '#7C3AED',
   green: '#059669',
@@ -29,7 +30,7 @@ export const C = {
   info: '#2563EB', // = blue
 
   // -dim 淡底
-  accentDim: 'rgba(8,145,178,0.10)',
+  accentDim: 'rgba(47,107,82,0.10)',
   blueDim: 'rgba(37,99,235,0.10)',
   purpleDim: 'rgba(124,58,237,0.10)',
   greenDim: 'rgba(5,150,105,0.10)',
@@ -43,12 +44,12 @@ export const C = {
 
   // 卡片漸層（起→訖）
   plainCard: ['#FFFFFF', '#F7F8FA'] as const,
-  greenCard: ['#E8F7FA', '#E0F2F6'] as const, // 青色調重點卡（打卡等）
+  greenCard: ['#EAF3EE', '#E0EDE5'] as const, // 品牌綠調重點卡（打卡等）
   sandCard: ['#FDF3E7', '#FBEEDD'] as const, // 暖色調（待辦／待簽核）
-  brandCard: ['rgba(8,145,178,0.08)', 'rgba(124,58,237,0.08)'] as const, // 個人卡漸層
+  brandCard: ['rgba(47,107,82,0.08)', 'rgba(47,107,82,0.02)'] as const, // 個人卡漸層
 
-  // 品牌漸層（主要按鈕 cyan→blue）
-  brand: ['#0891B2', '#2563EB'] as const,
+  // 品牌漸層（主要按鈕，白字對比 ≥ 4.7:1）
+  brand: ['#3A7F63', '#2A5F49'] as const,
 
   navBar: '#FFFFFF', // 底部膠囊
   white: '#FFFFFF',

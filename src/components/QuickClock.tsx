@@ -89,7 +89,7 @@ function fmtDist(d: number): string { return d >= 1000 ? `${(d / 1000).toFixed(1
 const styles = StyleSheet.create({
   card: {
     borderRadius: 18, padding: 16, marginBottom: 16,
-    backgroundColor: 'rgba(8,145,178,0.06)', borderWidth: 1, borderColor: 'rgba(8,145,178,0.18)',
+    backgroundColor: 'rgba(47,107,82,0.06)', borderWidth: 1, borderColor: 'rgba(47,107,82,0.18)',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBox: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.accent + '40' },

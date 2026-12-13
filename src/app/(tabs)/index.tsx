@@ -179,11 +179,11 @@ const styles = StyleSheet.create({
 
   profile: {
     borderRadius: 20, padding: 18, marginBottom: 20, overflow: 'hidden',
-    backgroundColor: 'rgba(8,145,178,0.06)',
-    borderWidth: 1, borderColor: 'rgba(8,145,178,0.18)',
+    backgroundColor: 'rgba(47,107,82,0.06)',
+    borderWidth: 1, borderColor: 'rgba(47,107,82,0.18)',
   },
-  orb: { position: 'absolute', top: -30, right: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(8,145,178,0.06)' },
-  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2.5, borderColor: 'rgba(8,145,178,0.30)' },
+  orb: { position: 'absolute', top: -30, right: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(47,107,82,0.06)' },
+  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2.5, borderColor: 'rgba(47,107,82,0.30)' },
   avatarFallback: { backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontSize: 22, fontWeight: '800', color: C.accent },
   greet: { fontSize: 18, fontWeight: '800', color: C.text },
