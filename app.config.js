@@ -14,7 +14,28 @@ const path = require('node:path');
 
 const FIREBASE_PLUGINS = ['@react-native-firebase/app', '@react-native-firebase/analytics'];
 
+// Sentry：正式版建置前的檢查。只警告、不擋建置 —— 少了 Sentry 對使用者沒有影響，
+// 但會悄悄失去當機回報，建置紀錄裡至少要看得到。
+// 原生建置的 source map 上傳在沒有 SENTRY_AUTH_TOKEN 時會讓整個 build 失敗
+// （iOS 的 sentry-cli 步驟報 error、Android 的 Gradle 外掛同樣），所以 eas.json 各個
+// 建置設定都先設了 SENTRY_DISABLE_AUTO_UPLOAD=true；補齊 token 後再拿掉（見 src/lib/monitoring.ts）。
+function checkSentry() {
+  if (process.env.EAS_BUILD_PROFILE !== 'production') return;
+  const uploadOff = process.env.SENTRY_DISABLE_AUTO_UPLOAD === 'true';
+  const hasToken = !!process.env.SENTRY_AUTH_TOKEN;
+  if (!process.env.EXPO_PUBLIC_SENTRY_DSN) {
+    console.warn('[app.config] 沒有 EXPO_PUBLIC_SENTRY_DSN —— 這個正式版不會回報當機（隱私權政策與商店資料安全性表單都有寫 Sentry，請補上）');
+  }
+  if (!uploadOff && !hasToken) {
+    console.warn('[app.config] 沒有 SENTRY_AUTH_TOKEN 又沒關閉自動上傳 —— 原生建置的 Sentry 上傳步驟會讓 build 失敗');
+  }
+  if (uploadOff && hasToken) {
+    console.warn('[app.config] SENTRY_AUTH_TOKEN 已設，但 SENTRY_DISABLE_AUTO_UPLOAD=true —— source map 不會上傳，Sentry 的錯誤堆疊會是壓縮過的');
+  }
+}
+
 module.exports = ({ config }) => {
+  checkSentry();
   const androidFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
   const iosFile = process.env.GOOGLE_SERVICE_INFO_PLIST ?? './GoogleService-Info.plist';
   const hasAndroid = fs.existsSync(path.resolve(__dirname, androidFile));

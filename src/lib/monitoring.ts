@@ -6,9 +6,15 @@ import { Platform } from 'react-native';
 // DSN 走 EXPO_PUBLIC_SENTRY_DSN（DSN 本來就是公開的，會打包進 App）；沒設就
 // 整個關掉，本機開發不會亂送。environment 用 EAS Update 的 channel
 // （development / preview / production），在 Sentry 上就能分開看。
-// Source map：EAS Build 會自動上傳（需要 EAS 環境變數 SENTRY_AUTH_TOKEN、
-// SENTRY_ORG、SENTRY_PROJECT）；發 OTA 更新後要另外跑
+// Source map：目前【沒有上傳】—— eas.json 每個建置設定都設了
+// SENTRY_DISABLE_AUTO_UPLOAD=true，因為 EAS 還沒有 SENTRY_AUTH_TOKEN，沒設的話原生
+// 建置的上傳步驟會讓整個 build 失敗。代價：Sentry 上的錯誤堆疊是壓縮過的，不好讀。
+// 要開啟：到 EAS 環境變數（production）補上 SENTRY_AUTH_TOKEN（secret）、SENTRY_ORG、
+// SENTRY_PROJECT、EXPO_PUBLIC_SENTRY_DSN，再把 eas.json 裡三處（development／preview／
+// production）的 SENTRY_DISABLE_AUTO_UPLOAD 拿掉。之後 EAS Build 會自動上傳；
+// 發 OTA 更新後要另外跑
 //   npx sentry-expo-upload-sourcemaps dist
+// store-test 建置設定維持關閉（測試版不需要）。
 //
 // ⚠ @sentry/react-native 用 require 延後載入，伺服器端算繪（網頁版 SSR，
 // app.json web.output = "server"）完全不載入：開發伺服器每次 SSR 都重新執行
