@@ -34,6 +34,20 @@ export default function SwapScreen() {
     }
   };
 
+  // 沒帶日期（直接開 /swap、或連結壞掉）：不要顯示「要換出去的是  這天的班」，
+  // 引導回班表點日期
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <BackHeader title={t('申請換班')} />
+        <View style={{ padding: 18 }}>
+          <EmptyState title={t('從班表點要換的那天')} />
+          <PillButton label={t('我的班表')} expand onPress={() => router.replace('/schedule')} />
+        </View>
+      </View>
+    );
+  }
+
   const list = candidates.data ?? [];
   // 日期要粗體，所以把譯文從 {date} 切開
   const [notePre, notePost = ''] = t('要換出去的是 {date} 這天的班。').split('{date}');
