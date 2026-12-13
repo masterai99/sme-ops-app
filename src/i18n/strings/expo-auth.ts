@@ -105,4 +105,26 @@ export const expoAuthStrings: StringTable = {
   '剛剛': ['Just now', 'Vừa xong', 'เมื่อสักครู่'],
   '{n} 分鐘前': ['{n}m ago', '{n} phút trước', '{n} นาทีที่แล้ว'],
   '{n} 天前': ['{n}d ago', '{n} ngày trước', '{n} วันที่แล้ว'],
+  // ── 刪除帳號（封存 LINE 綁定） ──
+  '刪除帳號': ['Delete account', 'Xóa tài khoản', 'ลบบัญชี'],
+  '刪除帳號？': ['Delete your account?', 'Xóa tài khoản?', 'ลบบัญชีของคุณใช่ไหม'],
+  '刪除後，這個 LINE 帳號將無法再登入 App，也不能自行重新綁定。依勞動法規，公司仍會保留你的人事、出勤與薪資紀錄。如需恢復，請聯絡人資。': [
+    'After deleting, this LINE account can no longer sign in to the app or be linked again by yourself. Under labor law, your company still keeps your HR, attendance and payroll records. To restore access, contact HR.',
+    'Sau khi xóa, tài khoản LINE này sẽ không thể đăng nhập ứng dụng và bạn cũng không thể tự liên kết lại. Theo luật lao động, công ty vẫn lưu hồ sơ nhân sự, chấm công và lương của bạn. Muốn khôi phục, hãy liên hệ phòng nhân sự.',
+    'เมื่อลบแล้ว บัญชี LINE นี้จะเข้าสู่ระบบแอปไม่ได้อีก และคุณจะผูกบัญชีใหม่เองไม่ได้ ตามกฎหมายแรงงาน บริษัทยังคงเก็บข้อมูลบุคคล การลงเวลา และเงินเดือนของคุณไว้ หากต้องการกู้คืน โปรดติดต่อฝ่ายบุคคล',
+  ],
+  '刪除中…': ['Deleting…', 'Đang xóa…', 'กำลังลบ…'],
+  '帳號已刪除': ['Account deleted', 'Đã xóa tài khoản', 'ลบบัญชีแล้ว'],
+  '這個 LINE 帳號已無法再登入。如需恢復，請聯絡人資。': [
+    'This LINE account can no longer sign in. To restore access, contact HR.',
+    'Tài khoản LINE này không thể đăng nhập nữa. Muốn khôi phục, hãy liên hệ phòng nhân sự.',
+    'บัญชี LINE นี้เข้าสู่ระบบไม่ได้อีกแล้ว หากต้องการกู้คืน โปรดติดต่อฝ่ายบุคคล',
+  ],
+  '刪除失敗，請稍後再試': ["Couldn't delete the account. Please try again later.", 'Xóa thất bại, vui lòng thử lại sau', 'ลบไม่สำเร็จ โปรดลองอีกครั้งภายหลัง'],
+  '這個 LINE 帳號已刪除，無法再綁定。如需恢復，請聯絡人資。': [
+    "This LINE account was deleted and can't be linked again. To restore access, contact HR.",
+    'Tài khoản LINE này đã bị xóa và không thể liên kết lại. Muốn khôi phục, hãy liên hệ phòng nhân sự.',
+    'บัญชี LINE นี้ถูกลบแล้วและผูกใหม่ไม่ได้ หากต้องการกู้คืน โปรดติดต่อฝ่ายบุคคล',
+  ],
+  '隱私權政策': ['Privacy Policy', 'Chính sách quyền riêng tư', 'นโยบายความเป็นส่วนตัว'],
 };

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PageHeader } from '@/components/kit';
@@ -69,7 +70,35 @@ export default function MoreScreen() {
 
   const has = (code?: string) => !code || (perms.data?.has(code) ?? false);
 
+  const router = useRouter();
   const { signOut } = useIdentity();
+  const [deleting, setDeleting] = useState(false);
+
+  // 刪除帳號 = 封存 LINE 綁定（Apple 5.1.1(v)／Google Play 要求 App 內可刪帳號）
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await api.archiveMyAccount();
+      Alert.alert(t('帳號已刪除'), t('這個 LINE 帳號已無法再登入。如需恢復，請聯絡人資。'), [
+        { text: t('確定'), onPress: () => { signOut(); } },
+      ]);
+    } catch {
+      Alert.alert(t('刪除失敗，請稍後再試'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const confirmDelete = () => {
+    Alert.alert(
+      t('刪除帳號？'),
+      t('刪除後，這個 LINE 帳號將無法再登入 App，也不能自行重新綁定。依勞動法規，公司仍會保留你的人事、出勤與薪資紀錄。如需恢復，請聯絡人資。'),
+      [
+        { text: t('取消'), style: 'cancel' },
+        { text: t('刪除帳號'), style: 'destructive', onPress: deleteAccount },
+      ],
+    );
+  };
+
   const confirmLogout = () => {
     Alert.alert(t('登出'), t('登出後要重新用 LINE 登入才能使用。'), [
       { text: t('取消'), style: 'cancel' },
@@ -100,6 +129,13 @@ export default function MoreScreen() {
         <Pressable style={styles.logout} onPress={confirmLogout}>
           <Ionicons name="log-out-outline" size={20} color={C.danger} />
           <Text style={styles.logoutText}>{t('登出')}</Text>
+        </Pressable>
+
+        <Pressable style={styles.delete} onPress={() => router.push('/privacy')}>
+          <Text style={styles.deleteText}>{t('隱私權政策')}</Text>
+        </Pressable>
+        <Pressable style={styles.delete} onPress={confirmDelete} disabled={deleting}>
+          <Text style={styles.deleteText}>{deleting ? t('刪除中…') : t('刪除帳號')}</Text>
         </Pressable>
       </View>
     </ScrollView>
@@ -141,4 +177,6 @@ const styles = StyleSheet.create({
   soon: { position: 'absolute', top: 14, right: 14, fontSize: 10.5, fontWeight: '700', color: C.textMuted },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 28, paddingVertical: 14, borderRadius: Radii.lg, borderWidth: 1, borderColor: C.dangerDim, backgroundColor: C.dangerDim },
   logoutText: { fontSize: 15, fontWeight: '700', color: C.danger },
+  delete: { alignItems: 'center', marginTop: 14, paddingVertical: 10 },
+  deleteText: { fontSize: 13, color: C.textMuted, textDecorationLine: 'underline' },
 });

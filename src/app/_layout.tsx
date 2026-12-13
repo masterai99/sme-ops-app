@@ -36,7 +36,9 @@ function RootNav() {
   useEffect(() => {
     if (!ready) return;
     const onLogin = segments[0] === 'login';
-    if (!lineUserId && !onLogin) router.replace('/login');
+    // 隱私權政策未登入也要看得到（登入頁有連結；Apple 審核要求）
+    const isPublic = segments[0] === 'privacy';
+    if (!lineUserId && !onLogin && !isPublic) router.replace('/login');
     else if (lineUserId && onLogin) router.replace('/(tabs)');
   }, [ready, lineUserId, segments, router]);
 

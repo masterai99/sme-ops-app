@@ -72,6 +72,15 @@ export class Api {
     return { ok: !!d?.ok, name: d?.name };
   }
 
+  /** 刪除帳號（封存）：把這個 LINE 帳號的登入綁定搬到封存表，之後 App／LIFF 都登不進來，
+   *  也不能自己重新綁定（要人資恢復）。人事、出勤、薪資紀錄依法保留，不刪。
+   *  回 true = 已封存。後端見 migration 20261209100000_app_archive_line_account。 */
+  async archiveMyAccount(): Promise<boolean> {
+    const { data, error } = await this.rpc('app_archive_my_account');
+    if (error) throw new Error(error.message); // 只進 Sentry，畫面顯示通用訊息
+    return data === true;
+  }
+
   /** 生效權限碼。liff_my_permissions 正式庫尚未建（實測 404），
    *  所以逐碼問 liff_has_permission(p_perm_code) 當 fallback。 */
   async permissions(codes: string[]): Promise<Set<string>> {

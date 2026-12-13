@@ -142,6 +142,9 @@ export default function LoginScreen() {
       } else if (r.error === 'NOT_FOUND') {
         setCandidates([]);
         setError(t('這家公司查不到在職員工「{name}」。\n請確認姓名是否正確，或聯絡人資協助。', { name: nm }));
+      } else if (String(r.error ?? '').includes('LINE_ACCOUNT_ARCHIVED')) {
+        setCandidates([]);
+        setError(t('這個 LINE 帳號已刪除，無法再綁定。如需恢復，請聯絡人資。'));
       } else if (r.error === 'NAME_REQUIRED') {
         setError(t('請輸入你的姓名'));
       } else {
@@ -249,6 +252,7 @@ export default function LoginScreen() {
           </Pressable>
 
           <Text style={styles.hint}>{t('用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。')}</Text>
+          <Text style={styles.privacyLink} onPress={() => router.push('/privacy')}>{t('隱私權政策')}</Text>
 
           {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
 
@@ -304,6 +308,7 @@ const styles = StyleSheet.create({
   lineBtn: { height: 54, borderRadius: 14, backgroundColor: LINE_GREEN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   lineBtnText: { fontSize: 18, fontWeight: '800', color: '#fff' },
   hint: { fontSize: 13, color: C.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 20 },
+  privacyLink: { fontSize: 13, color: C.accent, textAlign: 'center', marginTop: 10, textDecorationLine: 'underline' },
   bindHint: { fontSize: 14, color: C.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 21 },
   orgChecking: { fontSize: 12.5, color: C.textMuted, marginTop: 7, marginLeft: 4 },
   orgFound: { fontSize: 13, color: C.green, fontWeight: '700', marginTop: 7, marginLeft: 4 },

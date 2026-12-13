@@ -1,0 +1,167 @@
+{
+  "_comment": "隱私權政策全文（App 內 /privacy 畫面與 docs/privacy.html 共用）。送審前務必把 operator / operatorEn / email 換成正式資料，並請法務看過。改完跑 node scripts/build-privacy-html.mjs 重產網頁版。",
+  "version": "2026-12-09",
+  "operator": "【營運者正式名稱】",
+  "operatorEn": "[Operator legal name]",
+  "email": "【隱私聯絡信箱】",
+  "zh": {
+    "title": "SME Ops HR 隱私權政策",
+    "updated": "最後更新：2026 年 12 月 9 日",
+    "intro": "SME Ops HR（以下稱「本 App」）由 {operator}（以下稱「我們」）提供，是給企業員工使用的人事與出勤工具：打卡、請假與各類申請、簽核、班表、薪資單與公司文件。本政策說明本 App 會處理哪些個人資料、為什麼處理、交給誰處理，以及你能怎麼行使權利。",
+    "sections": [
+      {
+        "h": "1. 我們與你的公司各自的角色",
+        "p": [
+          "本 App 是你任職公司（以下稱「雇主」）採用的人事系統的手機版。你的人事、出勤、請假與薪資資料由雇主建立與管理，雇主是這些資料的蒐集者；我們依雇主的委託代為處理與保管，並依中華民國《個人資料保護法》辦理。",
+          "如果你對雇主怎麼使用你的人事資料有疑問，請先聯絡你公司的人資。"
+        ]
+      },
+      {
+        "h": "2. 本 App 處理的資料",
+        "p": [
+          "登入與身分：LINE 使用者 ID 與 LINE 顯示名稱（透過 LINE 登入取得；我們拿不到你的 LINE 密碼、好友或聊天內容），以及第一次綁定時輸入的公司統一編號與姓名。",
+          "人事資料（由雇主提供）：姓名、員工編號、職稱、部門、門市、到職日、性別、國籍、直屬主管、聯絡電話、緊急聯絡人。",
+          "出勤與位置：打卡時間、打卡方式（一般／外出），以及按下打卡當下的 GPS 座標與精度。本 App 只在你打卡、或開啟打卡頁時讀取位置，不會在背景追蹤你。",
+          "申請與簽核：請假、加班、補打卡、換班、排休、離職等申請內容與簽核紀錄；你自行附上的照片（例如診斷證明），其中可能含有健康資訊，只用於該筆申請的審核。",
+          "薪資：薪資明細、扣款項目與你的薪資確認紀錄。查看薪資時，Face ID／指紋由手機系統在本機驗證，本 App 拿不到你的生物特徵資料；薪資密碼只用來比對，不會顯示。",
+          "裝置與推播：推播權杖、裝置名稱、App 版本與介面語言，用來寄送簽核結果、提醒等通知。",
+          "錯誤與使用統計：App 當機或發生錯誤時的技術紀錄（裝置型號、作業系統版本、錯誤內容），以及去識別化的使用事件（例如「完成打卡」「送出申請」），用來修正問題與改善功能。這些紀錄不含你的薪資或申請內容。"
+        ]
+      },
+      {
+        "h": "3. 使用目的",
+        "p": [
+          "只用於提供本 App 的人事功能：確認你的身分、記錄出勤並比對門市打卡範圍、處理申請與簽核、讓你查看班表與薪資、寄送工作相關通知，以及維持 App 的安全與穩定。",
+          "我們不販售個人資料，不做廣告投放，也不會把你的資料用在雇主委託範圍以外的用途。"
+        ]
+      },
+      {
+        "h": "4. 誰會接觸到你的資料",
+        "p": [
+          "你的雇主：依其權限設定，人資、主管與簽核人可以看到與其職務相關的資料。",
+          "協助我們營運的服務商（只在提供服務所需的範圍內）：Supabase（資料庫與主機）、Expo（推播傳送與 App 更新）、Sentry（錯誤回報）、Google Firebase（使用統計）、LINE（登入）。",
+          "法律要求：依法令或主管機關、法院的要求提供。"
+        ]
+      },
+      {
+        "h": "5. 保存期限",
+        "p": [
+          "出勤、請假、薪資等紀錄依《勞動基準法》等法規，由雇主保存至少五年；在職期間與法定保存期間內持續保存。",
+          "錯誤紀錄約保存 90 天；推播權杖在你登出、刪除帳號或權杖失效時停用。"
+        ]
+      },
+      {
+        "h": "6. 刪除帳號",
+        "p": [
+          "你可以在 App 的「我的」頁按「刪除帳號」。刪除後，你的 LINE 帳號與員工資料的綁定會被移除並封存，這個 LINE 帳號將無法再登入本 App，也無法自行重新綁定，推播也會停止。",
+          "依法必須保存的人事、出勤與薪資紀錄仍由雇主保存，不會因刪除帳號而刪除。如需恢復使用，請聯絡你公司的人資。"
+        ]
+      },
+      {
+        "h": "7. 你的權利",
+        "p": [
+          "依《個人資料保護法》，你可以請求查詢、閱覽、取得複本、補充或更正、停止蒐集處理利用，或刪除你的個人資料（法定應保存者除外）。請聯絡你公司的人資，或寫信到 {email}，我們會協助轉交並處理。"
+        ]
+      },
+      {
+        "h": "8. 資料安全",
+        "p": [
+          "資料以加密連線傳輸，登入狀態存放在手機的安全儲存區（iOS 鑰匙圈／Android Keystore），資料庫存取依角色權限控管。"
+        ]
+      },
+      {
+        "h": "9. 未成年人",
+        "p": [
+          "本 App 只提供給雇主在職員工使用，不以兒童為對象。"
+        ]
+      },
+      {
+        "h": "10. 政策變更與聯絡我們",
+        "p": [
+          "本政策若有修改，會更新本頁的「最後更新」日期，重大變更會在 App 內通知。",
+          "對本政策有任何問題，請聯絡 {operator}：{email}。"
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "SME Ops HR Privacy Policy",
+    "updated": "Last updated: December 9, 2026",
+    "intro": "SME Ops HR (the \"App\") is provided by {operator} (\"we\", \"us\"). It is an HR and attendance tool for company employees: clocking in and out, leave and other requests, approvals, schedules, payslips and company documents. This policy explains what personal data the App handles, why, who processes it, and how you can exercise your rights.",
+    "sections": [
+      {
+        "h": "1. Our role and your employer's role",
+        "p": [
+          "The App is the mobile version of the HR system used by the company you work for (your \"employer\"). Your employer creates and manages your HR, attendance, leave and payroll data and is responsible for collecting it. We process and store that data on your employer's behalf, in line with Taiwan's Personal Data Protection Act.",
+          "If you have questions about how your employer uses your HR data, please contact your company's HR team first."
+        ]
+      },
+      {
+        "h": "2. Data the App handles",
+        "p": [
+          "Sign-in and identity: your LINE user ID and LINE display name (from LINE Login; we never receive your LINE password, friends or chats), plus the company tax ID and name you enter the first time you link your account.",
+          "HR data (provided by your employer): name, employee number, job title, department, store, start date, gender, nationality, direct supervisor, phone number and emergency contact.",
+          "Attendance and location: clock-in and clock-out times, clock mode (normal / off-site), and the GPS coordinates and accuracy at the moment you clock in or out. The App reads your location only when you clock in or out or open the clock page. It never tracks you in the background.",
+          "Requests and approvals: the content and approval history of leave, overtime, missed-punch, shift-swap, day-off and resignation requests, and any photos you attach (such as a medical certificate), which may contain health information and are used only to review that request.",
+          "Payroll: payslip details, deductions and your payslip confirmations. When you view your payslip, Face ID or fingerprint is checked on your phone by the operating system; the App never receives biometric data. Your payslip PIN is only compared, never displayed.",
+          "Device and notifications: push token, device name, app version and app language, used to send approval results, reminders and other notifications.",
+          "Crash reports and usage statistics: technical details when the App crashes or hits an error (device model, OS version, error details), and de-identified usage events (for example \"clocked in\" or \"request submitted\"), used to fix problems and improve features. These never include your payslip or request contents."
+        ]
+      },
+      {
+        "h": "3. Why we use it",
+        "p": [
+          "Only to provide the App's HR features: confirming who you are, recording attendance and checking it against your store's clock-in range, handling requests and approvals, showing your schedule and payslips, sending work notifications, and keeping the App secure and stable.",
+          "We do not sell personal data, do not use it for advertising, and do not use it for anything outside what your employer has asked us to do."
+        ]
+      },
+      {
+        "h": "4. Who can access your data",
+        "p": [
+          "Your employer: HR staff, managers and approvers can see data relevant to their role, according to the permissions your employer sets.",
+          "Service providers that help us run the App, only as needed to provide their service: Supabase (database and hosting), Expo (push delivery and app updates), Sentry (crash reporting), Google Firebase (usage statistics) and LINE (sign-in).",
+          "Legal requirements: where required by law, a regulator or a court."
+        ]
+      },
+      {
+        "h": "5. How long we keep it",
+        "p": [
+          "Attendance, leave and payroll records are kept by your employer for at least five years as required by Taiwan's Labor Standards Act and related laws, for the duration of your employment and the legal retention period.",
+          "Crash reports are kept for about 90 days. Push tokens are disabled when you sign out, delete your account, or the token expires."
+        ]
+      },
+      {
+        "h": "6. Deleting your account",
+        "p": [
+          "You can tap \"Delete account\" on the Me tab in the App. This removes and archives the link between your LINE account and your employee record. That LINE account can then no longer sign in to the App or be linked again by you, and notifications stop.",
+          "HR, attendance and payroll records that the law requires to be kept remain with your employer and are not deleted. To restore access, contact your company's HR team."
+        ]
+      },
+      {
+        "h": "7. Your rights",
+        "p": [
+          "Under Taiwan's Personal Data Protection Act you may ask to access, review or get a copy of your personal data, add to or correct it, ask us to stop collecting, processing or using it, or have it deleted (except where the law requires it to be kept). Contact your company's HR team or email {email} and we will help pass on and handle your request."
+        ]
+      },
+      {
+        "h": "8. Security",
+        "p": [
+          "Data is sent over encrypted connections, your sign-in is stored in your phone's secure storage (iOS Keychain / Android Keystore), and database access is controlled by role-based permissions."
+        ]
+      },
+      {
+        "h": "9. Children",
+        "p": [
+          "The App is only for current employees of participating employers and is not directed at children."
+        ]
+      },
+      {
+        "h": "10. Changes and contact",
+        "p": [
+          "If we change this policy we will update the \"Last updated\" date on this page, and we will notify you in the App about significant changes.",
+          "For any questions about this policy, contact {operator}: {email}."
+        ]
+      }
+    ]
+  }
+}
