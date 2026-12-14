@@ -1,13 +1,13 @@
 {
-  "_comment": "隱私權政策全文（App 內 /privacy 畫面與 docs/privacy.html 共用）。送審前務必把 operator / operatorEn / email 換成正式資料，並請法務看過。改完跑 node scripts/build-privacy-html.mjs 重產網頁版。",
-  "version": "2026-12-09",
-  "operator": "【營運者正式名稱】",
-  "operatorEn": "[Operator legal name]",
-  "email": "【隱私聯絡信箱】",
+  "_comment": "隱私權政策全文（App 內 /privacy 畫面與 docs/privacy.html 共用）。operator 若與公司登記名稱不同請改成登記名稱；送審前請法務看過。改完跑 node scripts/build-privacy-html.mjs 重產網頁版。",
+  "version": "2026-12-14",
+  "operator": "MASTER AI",
+  "operatorEn": "MASTER AI",
+  "email": "01hr@masterai.tw",
   "zh": {
-    "title": "SME Ops HR 隱私權政策",
-    "updated": "最後更新：2026 年 12 月 9 日",
-    "intro": "SME Ops HR（以下稱「本 App」）由 {operator}（以下稱「我們」）提供，是給企業員工使用的人事與出勤工具：打卡、請假與各類申請、簽核、班表、薪資單與公司文件。本政策說明本 App 會處理哪些個人資料、為什麼處理、交給誰處理，以及你能怎麼行使權利。",
+    "title": "01hr 隱私權政策",
+    "updated": "最後更新：2026 年 12 月 14 日",
+    "intro": "01hr（以下稱「本 App」）由 {operator}（以下稱「我們」）提供，是給企業員工使用的人事與出勤工具：打卡、請假與各類申請、簽核、班表、薪資單與公司文件。本政策說明本 App 會處理哪些個人資料、為什麼處理、交給誰處理，以及你能怎麼行使權利。",
     "sections": [
       {
         "h": "1. 我們與你的公司各自的角色",
@@ -85,9 +85,9 @@
     ]
   },
   "en": {
-    "title": "SME Ops HR Privacy Policy",
-    "updated": "Last updated: December 9, 2026",
-    "intro": "SME Ops HR (the \"App\") is provided by {operator} (\"we\", \"us\"). It is an HR and attendance tool for company employees: clocking in and out, leave and other requests, approvals, schedules, payslips and company documents. This policy explains what personal data the App handles, why, who processes it, and how you can exercise your rights.",
+    "title": "01hr Privacy Policy",
+    "updated": "Last updated: December 14, 2026",
+    "intro": "01hr (the \"App\") is provided by {operator} (\"we\", \"us\"). It is an HR and attendance tool for company employees: clocking in and out, leave and other requests, approvals, schedules, payslips and company documents. This policy explains what personal data the App handles, why, who processes it, and how you can exercise your rights.",
     "sections": [
       {
         "h": "1. Our role and your employer's role",

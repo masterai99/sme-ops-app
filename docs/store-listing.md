@@ -1,19 +1,21 @@
-# SME Ops HR — 上架資料與表單答案
+# 01hr — 上架資料與表單答案
 
 填 App Store Connect 與 Google Play Console 用的參考。資料處理的答案依程式實際行為整理（2026-12-09，expo-i18n 分支）；
 App 新增蒐集項目時，這份與 `assets/legal/privacy-policy.json` 要一起更新。
 
 | 項目 | 值 |
 |---|---|
-| App 名稱 | SME Ops HR |
+| App 名稱（商店） | 01hr 員工好夥伴: 打卡、出勤、薪資（20 字，Apple／Google 上限 30） |
+| 主畫面名稱 | 01hr（app.json `name`） |
 | Bundle ID / 套件名稱 | `com.smeops.hr` |
 | App Store Connect App ID | 6844444532 |
-| 隱私權政策網址 | `https://masterai99.github.io/sme-ops-app/privacy.html`（開 GitHub Pages 後生效；或換成公司網站） |
-| 刪除帳號網址（Google 必填） | `https://masterai99.github.io/sme-ops-app/delete-account.html` |
-| 支援網址（Apple 必填） | 待定 —— 可先用隱私權政策頁，正式請換客服頁 |
+| 隱私權政策網址 | `https://masterai.tw/01hr/privacy.html` |
+| 刪除帳號網址（Google 必填） | `https://masterai.tw/01hr/delete-account.html` |
+| 支援網址（Apple 必填） | `https://masterai.tw/01hr/support.html` |
+| 聯絡信箱 | 01hr@masterai.tw |
 | 發行方式 | Apple：**Unlisted**（審核通過後向 Apple 申請）；Google Play 沒有 unlisted，見最後一節 |
 
-送審前要先補的：`assets/legal/privacy-policy.json` 裡的營運者名稱與聯絡信箱、審核用示範帳號、LINE 登入。
+網頁由 `node scripts/build-privacy-html.mjs` 產生在 `docs/01hr/`，上傳到 masterai.tw 的 `/01hr/` 目錄。送審前還要：審核用示範帳號。
 
 ---
 
@@ -29,7 +31,7 @@ App 新增蒐集項目時，這份與 `assets/legal/privacy-policy.json` 要一�
 - **描述**：
 
 ```
-SME Ops HR 是公司人事系統的員工手機版。用你平常收公司通知的 LINE 帳號登入，第一次輸入公司統編與姓名完成綁定，之後就能直接使用。
+01hr 是公司人事系統的員工手機版。用你平常收公司通知的 LINE 帳號登入，第一次輸入公司統編與姓名完成綁定，之後就能直接使用。
 
 【打卡】
 ・GPS 比對門市範圍，上下班一鍵打卡
@@ -62,7 +64,7 @@ SME Ops HR 是公司人事系統的員工手機版。用你平常收公司通知
 - **Description**:
 
 ```
-SME Ops HR is the employee app for your company's HR system. Sign in with the LINE account you already use for company notices, link your account once with your company tax ID and name, and you're ready to go.
+01hr is the employee app for your company's HR system. Sign in with the LINE account you already use for company notices, link your account once with your company tax ID and name, and you're ready to go.
 
 CLOCK IN
 • One-tap clock in and out, checked against your store's GPS range
@@ -137,7 +139,7 @@ For employees of companies using the SME Ops HR system. Your company must create
 - **備註**（英文）：
 
 ```
-SME Ops HR is a business app for employees of companies that use the SME Ops HR system.
+01hr is a business app for employees of companies that use the SME Ops HR system.
 Employees sign in with LINE and link their account once with their company tax ID and name.
 
 To review, please use the demo account below, which belongs to a demo company with sample data
