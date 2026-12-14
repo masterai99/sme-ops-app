@@ -167,7 +167,13 @@ const LABELS: Record<string, string> = {
   type: '類別', leave_type: '假別', start_date: '開始', end_date: '結束', date: '日期',
   start_time: '起', end_time: '迄', hours: '時數', days: '天數', reason: '事由',
   store: '門市', correction_time: '補正時間', planned_resign_date: '預計離職', effective_date: '生效日',
+  // 費用（報帳／費用申請／核銷）
+  title: '標題', category: '費用科目', account_name: '會計科目', department: '部門',
+  supplier: '供應商', amount: '金額', estimated_amount: '預估金額', actual_amount: '實際金額',
+  description: '說明',
 };
+// 金額欄位 → 千分位顯示
+const MONEY_KEYS = new Set(['amount', 'estimated_amount', 'actual_amount']);
 
 function fields(item: Row) {
   const out: React.ReactElement[] = [];
@@ -175,6 +181,7 @@ function fields(item: Row) {
     let v = item[k];
     if (v == null || String(v).trim() === '' || String(v) === '0') continue;
     if (k === 'type' || k === 'leave_type') v = leaveTypeName(v);
+    else if (MONEY_KEYS.has(k)) v = `$${Number(v).toLocaleString()}`;
     out.push(<InfoRow key={k} label={label} value={String(v)} />);
   }
   return out.length ? out : <Text style={{ fontSize: 14, color: C.textSecondary }}>（無其他欄位）</Text>;

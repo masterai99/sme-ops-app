@@ -322,13 +322,16 @@ export class Api {
   }
 
   // ── 待簽核（通知）────────────────────────────────────────────────────
-  // 只收人資相關的桶。費用（finance）、調撥（WMS）不在這支 App 範圍。
-  // route 決定核准走哪支 RPC；hr_chain / form_chain 要帶簽核人 employee id。
+  // 人資 + 費用（報帳／費用申請／核銷）；調撥（WMS）仍不在這支 App 範圍。
+  // route 決定核准走哪支 RPC；費用三類跟請假一樣走 liff_approve_request(p_type)。
   static readonly APPROVAL_BUCKETS: Record<string, { label: string; route: string; rpcType?: string; hrTable?: string; chainType?: string }> = {
     leaves: { label: '請假', route: 'request', rpcType: 'leave', chainType: 'leave' },
     overtimes: { label: '加班', route: 'request', rpcType: 'overtime', chainType: 'overtime' },
     corrections: { label: '補打卡', route: 'request', rpcType: 'correction', chainType: 'correction' },
     trips: { label: '出差', route: 'request', rpcType: 'trip', chainType: 'trip' },
+    expenses: { label: '報帳', route: 'request', rpcType: 'expense', chainType: 'expense' },
+    expense_requests: { label: '費用申請', route: 'request', rpcType: 'expense_request', chainType: 'expense_request' },
+    expense_settles: { label: '核銷', route: 'request', rpcType: 'expense_settle', chainType: 'expense_settle' },
     off_requests: { label: '希望休', route: 'offRequest' },
     resignation_requests: { label: '離職', route: 'hrChain', hrTable: 'resignation', chainType: 'resignation' },
     leave_of_absence_requests: { label: '留職停薪', route: 'hrChain', hrTable: 'loa', chainType: 'loa' },
