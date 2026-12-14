@@ -540,6 +540,61 @@ export class Api {
     return error ? ((error as any).message ?? '重送失敗') : null;
   }
 
+  // ── 報帳（經常性費用・一階段直接報銷）───────────────────────────────
+  /** 會計科目清單。liff_list_accounts 不吃 p_line_user_id，直接呼叫。預設只回費用類。 */
+  async expenseAccounts(): Promise<Row[]> {
+    const { data } = await supabase.rpc('liff_list_accounts', {});
+    const all = rows(data);
+    const fee = all.filter((a) => String(a.type ?? '') === '費用');
+    return fee.length ? fee : all;
+  }
+
+  /** 我的報帳紀錄。liff_list_my_expenses。 */
+  async listMyExpenses(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_my_expenses')).data);
+  }
+
+  /** 新增/編輯報帳。payload: {category, amount, date, description}。回 {id, error}。 */
+  async upsertExpense(id: number | null, payload: Row): Promise<{ id: number | null; error: string | null }> {
+    const { data, error } = await this.rpc('liff_upsert_expense', { p_id: id, p_payload: payload });
+    if (error) return { id: null, error: (error as any).message ?? '送出失敗' };
+    if (data && typeof data === 'object' && (data as any).error) return { id: null, error: String((data as any).error) };
+    const rid = data && typeof data === 'object' ? Number((data as any).id) || id : (typeof data === 'number' ? data : id);
+    return { id: rid, error: null };
+  }
+
+  /** 上傳報帳收據到 storage(expense-receipts) → liff_set_expense_attachments 寫回。 */
+  async uploadExpenseReceipts(expenseId: number, files: Attachment[]): Promise<void> {
+    if (!files.length || !expenseId) return;
+    const urls: string[] = [];
+    for (const f of files) {
+      const safe = (f.name || 'receipt').replace(/[/\?#%]+/g, '_').replace(/\s+/g, '_');
+      const path = `exp-${expenseId}/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from('expense-receipts').upload(path, b64ToBytes(f.base64), {
+        cacheControl: '3600', upsert: true, contentType: f.mime || 'image/jpeg',
+      });
+      if (!error) {
+        const { data } = supabase.storage.from('expense-receipts').getPublicUrl(path);
+        if (data?.publicUrl) urls.push(data.publicUrl);
+      }
+    }
+    if (urls.length) await this.rpc('liff_set_expense_attachments', { p_id: expenseId, p_urls: urls });
+  }
+
+  /** 駁回後重送。p_type='expense'。 */
+  async resubmitExpense(id: number): Promise<string | null> {
+    const { error } = await this.rpc('liff_resubmit_request', { p_type: 'expense', p_id: id, p_changes: null });
+    return error ? ((error as any).message ?? '重送失敗') : null;
+  }
+
+  /** 撤回報帳。liff_delete_expense。 */
+  async deleteExpense(id: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_delete_expense', { p_id: id });
+    if (error) return (error as any).message ?? '撤回失敗';
+    if (data && typeof data === 'object' && (data as any).ok === false) return String((data as any).error ?? '撤回失敗');
+    return null;
+  }
+
   // ── 教育訓練 ────────────────────────────────────────────────────────
   async trainingCourses(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_training_courses');
