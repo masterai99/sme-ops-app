@@ -239,6 +239,7 @@ export const FORM_CATALOG: FormSpec[] = [
   { id: 'overtime', title: '加班申請', group: '出勤', hint: '接近每月 46 小時上限時會提醒', ready: true },
   { id: 'correction', title: '補打卡', group: '出勤', hint: '忘記打卡、打錯時間', ready: true },
   { id: 'early_leave', title: '提早下班登記', group: '出勤', hint: '店方安排提早下班，不計早退', ready: true },
+  { id: 'business_trip', title: '出差申請', group: '出勤', hint: '目的地、起訖日、事由', ready: true, route: '/business-trip' },
   { id: 'off_request', title: '排休申請', group: '排班', hint: '下個月希望休哪幾天', ready: true, route: '/off-request' },
   { id: 'shift_swap', title: '換班', group: '排班', hint: '從班表點要換的那天', ready: true, route: '/schedule' },
   { id: 'resignation', title: '離職申請', group: '人事', ready: true },

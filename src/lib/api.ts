@@ -511,6 +511,35 @@ export class Api {
     return null;
   }
 
+  // ── 出差申請 ────────────────────────────────────────────────────────
+  /** 我的出差單。liff_list_business_trips。 */
+  async listBusinessTrips(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_business_trips')).data);
+  }
+
+  /** 新增/編輯出差單。id=null 新增。payload: {destination,start_date,end_date,purpose,budget}。回 {id, error}。 */
+  async upsertBusinessTrip(id: number | null, payload: Row): Promise<{ id: number | null; error: string | null }> {
+    const { data, error } = await this.rpc('liff_upsert_business_trip', { p_id: id, p_payload: payload });
+    if (error) return { id: null, error: (error as any).message ?? '送出失敗' };
+    if (data && typeof data === 'object' && (data as any).error) return { id: null, error: String((data as any).error) };
+    const rid = data && typeof data === 'object' ? Number((data as any).id) || id : (typeof data === 'number' ? data : id);
+    return { id: rid, error: null };
+  }
+
+  /** 撤回出差單。 */
+  async deleteBusinessTrip(id: number): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_delete_business_trip', { p_id: id });
+    if (error) return (error as any).message ?? '撤回失敗';
+    if (data && typeof data === 'object' && (data as any).ok === false) return String((data as any).error ?? '撤回失敗');
+    return null;
+  }
+
+  /** 駁回後重送（重啟那一關 + 通知主管）。p_type 固定 'trip'。 */
+  async resubmitTrip(id: number): Promise<string | null> {
+    const { error } = await this.rpc('liff_resubmit_request', { p_type: 'trip', p_id: id, p_changes: null });
+    return error ? ((error as any).message ?? '重送失敗') : null;
+  }
+
   // ── 教育訓練 ────────────────────────────────────────────────────────
   async trainingCourses(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_training_courses');
