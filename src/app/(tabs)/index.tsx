@@ -23,6 +23,7 @@ const MENUS: Menu[] = [
   { emoji: '🔧', label: '補打卡', route: '/form/correction', color: C.purple },
   { emoji: '🏖️', label: '假期餘額', route: '/balances', color: C.green },
   { emoji: '🛡️', label: '簽核狀態', route: '/submissions', color: C.purple },
+  { emoji: '📝', label: '送出申請', route: '/requests', color: C.accent },
   { emoji: '🧾', label: '報帳', route: '/expense', color: C.yellow },
   { emoji: '📁', label: '公司文件', route: '/documents', color: C.blue },
   { emoji: '🎁', label: '我的福利', route: '/benefits', color: C.pink },

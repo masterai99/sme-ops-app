@@ -132,7 +132,7 @@ export default function ExpenseScreen() {
         </SoftCard>
 
         {showDate ? (
-          <DateTimePicker value={new Date(form.date || Date.now())} mode="date"
+          <DateTimePicker value={new Date(form.date || new Date())} mode="date"
             onChange={(_, d) => { setShowDate(false); if (d) set('date', toYmd(d)); }} />
         ) : null}
 

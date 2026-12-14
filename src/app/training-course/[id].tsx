@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -28,7 +28,6 @@ export default function CourseScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const courseId = Number(id);
   const api = useApi();
-  const router = useRouter();
 
   const detail = useAsync(() => api.courseDetail(courseId), [courseId]);
   const d: any = detail.data;

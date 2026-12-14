@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Attachment } from '@/lib/api';
@@ -33,8 +33,8 @@ export default function ExpenseRequestScreen() {
   const [busy, setBusy] = useState(false);
 
   const myId = me.data?.id != null ? String(me.data.id) : '';
-  // 核銷人預設自己（還沒選過就帶入）
-  useEffect(() => { if (myId) setSettleId((s) => s || myId); }, [myId]);
+  // 核銷人預設自己：沒選過就用 myId（衍生值，不用 effect setState）
+  const effectiveSettleId = settleId || myId;
 
   const accOptions: [string, string][] = (accounts.data ?? []).map((a): [string, string] => [String(a.code ?? ''), String(a.name ?? '')]).filter(([v]) => v);
   const empOptions: [string, string][] = (emps.data ?? []).map((e): [string, string] => [String(e.id), `${e.name}${e.dept ? ` · ${e.dept}` : ''}${String(e.id) === myId ? '（我）' : ''}`]);
@@ -59,7 +59,7 @@ export default function ExpenseRequestScreen() {
     if (!title.trim()) { Alert.alert('請填標題'); return; }
     if (!accountCode) { Alert.alert('請選擇會計科目'); return; }
     if (total <= 0) { Alert.alert('請填品項金額'); return; }
-    if (!settleId) { Alert.alert('請選擇核銷人'); return; }
+    if (!effectiveSettleId) { Alert.alert('請選擇核銷人'); return; }
     const validItems = items.filter((it) => it.name.trim() && Number(it.amount) > 0)
       .map((it) => ({ name: it.name.trim(), qty: 1, unit_price: Number(it.amount), subtotal: Number(it.amount) }));
     const accName = (accounts.data ?? []).find((a) => String(a.code) === accountCode)?.name ?? '';
@@ -67,7 +67,7 @@ export default function ExpenseRequestScreen() {
     const payload = {
       is_expense: true, account_code: accountCode, account_name: accName, title: title.trim(),
       description: description.trim() || null, estimated_amount: total, currency,
-      supplier: supplier.trim() || null, items: validItems, settle_assignee_id: Number(settleId),
+      supplier: supplier.trim() || null, items: validItems, settle_assignee_id: Number(effectiveSettleId),
       settle_department_id: null, settle_store_id: null,
     };
     const { id, autoApproved, error } = await api.insertExpenseRequest(payload);
@@ -130,7 +130,7 @@ export default function ExpenseRequestScreen() {
 
           <Text style={[styles.label, { marginTop: 12 }]}>核銷人 *（預設自己，可改）</Text>
           {emps.loading ? <Text style={styles.muted}>載入員工…</Text> : (
-            <SheetSelect options={empOptions} value={settleId} placeholder="指定核銷人" searchable onChange={setSettleId} />
+            <SheetSelect options={empOptions} value={effectiveSettleId} placeholder="指定核銷人" searchable onChange={setSettleId} />
           )}
 
           <Text style={[styles.label, { marginTop: 12 }]}>說明（選填）</Text>

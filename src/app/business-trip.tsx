@@ -110,7 +110,7 @@ export default function BusinessTripScreen() {
 
         {pick ? (
           <DateTimePicker
-            value={new Date((pick === 'start' ? form.start_date : form.end_date) || Date.now())}
+            value={new Date((pick === "start" ? form.start_date : form.end_date) || new Date())}
             mode="date"
             onChange={(_, d) => { const which = pick; setPick(null); if (d) set(which === 'start' ? 'start_date' : 'end_date', toYmd(d)); }}
           />
