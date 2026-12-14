@@ -8,13 +8,21 @@ import { leaveTypeName } from '@/lib/leaveCodes';
 import { C, NAV_SPACE } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
-// 分類：照「單別」分（請假／加班／補打卡／出差／希望休／離職…），對齊 LIFF 簽核中心的分頁。
-// 分類列「一律顯示」（即使現在沒待簽的單也看得到結構）；件數>0 才顯示數字徽章。
-const CATS = Object.entries(Api.APPROVAL_BUCKETS).map(([bucket, cfg]) => ({
-  bucket,
-  // chip 用短標籤，整排才排得下（資料層仍是原本的 label）
-  label: cfg.label.replace('換班（待我同意）', '換班·同意').replace('換班（待我核准）', '換班·核准'),
-}));
+// 分類：照「單別」分，對齊 LIFF 簽核中心。14 種單別按領域分組（出勤／費用／人事／
+// 排班／其他），左側帶小標籤 —— 不然 14 顆同權重 pill 擠成一片太亂、掃不到重點。
+// 分類「一律顯示」（即使沒待簽也看得到結構）；件數>0 才顯示數字徽章、組標籤才醒目。
+const GROUPS: { title: string; buckets: string[] }[] = [
+  { title: '出勤', buckets: ['leaves', 'overtimes', 'corrections', 'trips', 'off_requests'] },
+  { title: '費用', buckets: ['expenses', 'expense_requests', 'expense_settles'] },
+  { title: '人事', buckets: ['resignation_requests', 'leave_of_absence_requests', 'personnel_transfer_requests', 'headcount_requests'] },
+  { title: '排班', buckets: ['shift_swaps_for_peer', 'shift_swaps_for_manager'] },
+  { title: '其他', buckets: ['form_submissions', 'task_confirmations'] },
+];
+// chip 用短標籤（資料層仍是原本的 label）
+const shortLabel = (bucket: string) =>
+  (Api.APPROVAL_BUCKETS[bucket]?.label ?? bucket)
+    .replace('換班（待我同意）', '換班·同意')
+    .replace('換班（待我核准）', '換班·核准');
 
 // 簽核中心 —— 主管專屬(底部中央鈕進來)。待我簽核／待確認的單都在這，核准或退回。
 export default function ApproveScreen() {
@@ -25,19 +33,32 @@ export default function ApproveScreen() {
   const [rejectFor, setRejectFor] = useState<Row | null>(null);
   const [reason, setReason] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [cat, setCat] = useState('all');
+  // 兩層篩選：grp = 領域（'all' 或群組標題）；sub = 群組內單別（'all' 或 _bucket）
+  const [grp, setGrp] = useState('all');
+  const [sub, setSub] = useState('all');
 
   const empId = (me.data?.id as number) ?? undefined;
   const allItems = useMemo(() => pending.data ?? [], [pending.data]);
 
-  // 每個單別的件數（固定分類用 _bucket 當 key）
+  // 每個單別的件數（用 _bucket 當 key）
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
     for (const it of allItems) { const b = String(it._bucket); m[b] = (m[b] || 0) + 1; }
     return m;
   }, [allItems]);
+  // 每個領域的件數（群組 tab 用）
+  const groupCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const g of GROUPS) m[g.title] = g.buckets.reduce((n, b) => n + (counts[b] || 0), 0);
+    return m;
+  }, [counts]);
 
-  const list = cat === 'all' ? allItems : allItems.filter((it) => String(it._bucket) === cat);
+  const activeGroup = grp === 'all' ? null : GROUPS.find((g) => g.title === grp) ?? null;
+  const list = useMemo(() => {
+    if (!activeGroup) return allItems;
+    const keep = new Set(sub === 'all' ? activeGroup.buckets : [sub]);
+    return allItems.filter((it) => keep.has(String(it._bucket)));
+  }, [allItems, activeGroup, sub]);
 
   const approve = (item: Row) => {
     Alert.alert('確認核准', summary(item), [
@@ -75,12 +96,22 @@ export default function ApproveScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => pending.reload()} tintColor={C.accent} />}>
         <PageHeader eyebrow="待我簽核、待確認的單都在這" title="簽核中心" />
 
-        {/* 分類列 —— 一律顯示、自動換行整排攤開（不用左右滑，免得漏看） */}
+        {/* 兩層分類 —— 第一層選領域，選了才在下面展開該領域的單別。畫面隨時最多兩排。 */}
         <View style={styles.catBar}>
-          <CatChip label="全部" count={allItems.length} on={cat === 'all'} onPress={() => setCat('all')} />
-          {CATS.map((c) => (
-            <CatChip key={c.bucket} label={c.label} count={counts[c.bucket] || 0} on={cat === c.bucket} onPress={() => setCat(c.bucket)} />
-          ))}
+          <View style={styles.tabRow}>
+            <CatChip label="全部" count={allItems.length} on={grp === 'all'} onPress={() => { setGrp('all'); setSub('all'); }} />
+            {GROUPS.map((g) => (
+              <CatChip key={g.title} label={g.title} count={groupCounts[g.title] || 0} on={grp === g.title} onPress={() => { setGrp(g.title); setSub('all'); }} />
+            ))}
+          </View>
+          {activeGroup ? (
+            <View style={styles.subRow}>
+              <CatChip label="全部" count={groupCounts[activeGroup.title] || 0} on={sub === 'all'} onPress={() => setSub('all')} />
+              {activeGroup.buckets.map((b) => (
+                <CatChip key={b} label={shortLabel(b)} count={counts[b] || 0} on={sub === b} onPress={() => setSub(b)} />
+              ))}
+            </View>
+          ) : null}
         </View>
 
         <View style={{ paddingHorizontal: 18 }}>
@@ -201,7 +232,9 @@ function waited(item: Row): string {
 }
 
 const styles = StyleSheet.create({
-  catBar: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 10, gap: 8, flexDirection: 'row', flexWrap: 'wrap' },
+  catBar: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 12, gap: 10 },
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  subRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10, borderRadius: 16, backgroundColor: C.bg2, borderWidth: 1, borderColor: C.border },
   catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
   catChipOn: { backgroundColor: C.accent, borderColor: C.accent },
   catChipZero: { opacity: 0.6 },
