@@ -99,9 +99,9 @@ export default function ApproveScreen() {
         {/* 兩層分類 —— 第一層選領域，選了才在下面展開該領域的單別。畫面隨時最多兩排。 */}
         <View style={styles.catBar}>
           <View style={styles.tabRow}>
-            <CatChip label="全部" count={allItems.length} on={grp === 'all'} onPress={() => { setGrp('all'); setSub('all'); }} />
+            <CatChip label="全部" count={allItems.length} on={grp === 'all'} onPress={() => { setGrp('all'); setSub('all'); }} expand />
             {GROUPS.map((g) => (
-              <CatChip key={g.title} label={g.title} count={groupCounts[g.title] || 0} on={grp === g.title} onPress={() => { setGrp(g.title); setSub('all'); }} />
+              <CatChip key={g.title} label={g.title} count={groupCounts[g.title] || 0} on={grp === g.title} onPress={() => { setGrp(g.title); setSub('all'); }} expand />
             ))}
           </View>
           {activeGroup ? (
@@ -161,10 +161,10 @@ export default function ApproveScreen() {
   );
 }
 
-function CatChip({ label, count, on, onPress }: { label: string; count: number; on: boolean; onPress: () => void }) {
+function CatChip({ label, count, on, onPress, expand }: { label: string; count: number; on: boolean; onPress: () => void; expand?: boolean }) {
   const zero = count === 0;
   return (
-    <Pressable onPress={onPress} style={[styles.catChip, on && styles.catChipOn, !on && zero ? styles.catChipZero : null]}>
+    <Pressable onPress={onPress} style={[styles.catChip, expand && styles.catChipExpand, on && styles.catChipOn, !on && zero ? styles.catChipZero : null]}>
       <Text style={[styles.catChipText, { color: on ? C.white : zero ? C.textMuted : C.textSecondary }]}>{label}</Text>
       {count > 0 ? (
         <View style={[styles.catCount, { backgroundColor: on ? 'rgba(255,255,255,0.25)' : C.accentDim }]}>
@@ -233,9 +233,11 @@ function waited(item: Row): string {
 
 const styles = StyleSheet.create({
   catBar: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 12, gap: 10 },
-  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tabRow: { flexDirection: 'row', gap: 6 },
   subRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10, borderRadius: 16, backgroundColor: C.bg2, borderWidth: 1, borderColor: C.border },
   catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  // 第一層領域 tab：等寬平均分佈、擠進一排（內距縮小、徽章貼緊）
+  catChipExpand: { flex: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 4, gap: 3 },
   catChipOn: { backgroundColor: C.accent, borderColor: C.accent },
   catChipZero: { opacity: 0.6 },
   catChipText: { fontSize: 14, fontWeight: '700' },
