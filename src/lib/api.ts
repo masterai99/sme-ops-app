@@ -554,6 +554,12 @@ export class Api {
     return rows(await (await this.rpc('liff_list_my_expenses')).data);
   }
 
+  /** 幣別清單。list_currencies 不吃參數，直接呼叫。 */
+  async currencies(): Promise<Row[]> {
+    const { data } = await supabase.rpc('list_currencies', {});
+    return rows(data).filter((c) => c.is_active !== false);
+  }
+
   /** 新增/編輯報帳。payload: {category, amount, date, description}。回 {id, error}。 */
   async upsertExpense(id: number | null, payload: Row): Promise<{ id: number | null; error: string | null }> {
     const { data, error } = await this.rpc('liff_upsert_expense', { p_id: id, p_payload: payload });

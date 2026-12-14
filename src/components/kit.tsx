@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   ViewStyle,
 } from 'react-native';
@@ -328,38 +329,53 @@ const styles = StyleSheet.create({
 // 下拉選單（框 + 底部彈出可捲清單）—— 選項多時用，取代易漏看的水平捲動。
 // options: [value, label][]。value 以字串比對。
 export function SheetSelect({
-  options, value, onChange, accent = C.accent, placeholder = '請選擇',
+  options, value, onChange, accent = C.accent, placeholder = '請選擇', searchable,
 }: {
   options: [string, string][];
   value?: string;
   onChange: (v: string) => void;
   accent?: string;
   placeholder?: string;
+  searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [kw, setKw] = useState('');
   const label = options.find(([v]) => v === value)?.[1];
+  const showSearch = searchable ?? options.length > 12; // 選項多自動開搜尋
+  const filtered = kw.trim() ? options.filter(([, l]) => l.toLowerCase().includes(kw.trim().toLowerCase())) : options;
+  const close = () => { setOpen(false); setKw(''); };
   return (
     <>
       <Pressable style={sheetStyles.box} onPress={() => setOpen(true)}>
         <Text style={[sheetStyles.boxText, { color: label ? C.text : C.textMuted }]} numberOfLines={1}>{label ?? placeholder}</Text>
         <Ionicons name="chevron-down" size={20} color={C.textMuted} />
       </Pressable>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={sheetStyles.backdrop} onPress={() => setOpen(false)}>
-          <View style={sheetStyles.sheet}>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+        <Pressable style={sheetStyles.backdrop} onPress={close}>
+          <Pressable style={sheetStyles.sheet} onPress={() => {}}>
             <View style={sheetStyles.handle} />
-            <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingBottom: 8 }}>
-              {options.map(([val, l]) => {
+            {showSearch ? (
+              <View style={sheetStyles.searchBox}>
+                <Ionicons name="search" size={17} color={C.textMuted} />
+                <TextInput value={kw} onChangeText={setKw} placeholder="搜尋…" placeholderTextColor={C.textMuted}
+                  autoCorrect={false} style={sheetStyles.searchInput} />
+                {kw ? <Pressable onPress={() => setKw('')} hitSlop={8}><Ionicons name="close-circle" size={18} color={C.textMuted} /></Pressable> : null}
+              </View>
+            ) : null}
+            <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 8 }}>
+              {filtered.length === 0 ? (
+                <Text style={sheetStyles.empty}>找不到「{kw}」</Text>
+              ) : filtered.map(([val, l]) => {
                 const on = val === value;
                 return (
-                  <Pressable key={val} style={sheetStyles.item} onPress={() => { onChange(val); setOpen(false); }}>
+                  <Pressable key={val} style={sheetStyles.item} onPress={() => { onChange(val); close(); }}>
                     <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? '700' : '500', color: on ? accent : C.textSecondary }}>{l}</Text>
                     {on ? <Ionicons name="checkmark" size={19} color={accent} /> : null}
                   </Pressable>
                 );
               })}
             </ScrollView>
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </>
@@ -372,5 +388,8 @@ const sheetStyles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 28 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border, marginBottom: 10 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, marginBottom: 8 },
+  searchInput: { flex: 1, fontSize: 15, color: C.text, paddingVertical: 0 },
+  empty: { fontSize: 14, color: C.textMuted, textAlign: 'center', paddingVertical: 24 },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.border },
 });

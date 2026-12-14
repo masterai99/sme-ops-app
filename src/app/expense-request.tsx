@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Attachment } from '@/lib/api';
@@ -16,6 +16,8 @@ export default function ExpenseRequestScreen() {
   const api = useApi();
   const accounts = useAsync(() => api.expenseAccounts(), []);
   const emps = useAsync(() => api.listEmployees(), []);
+  const currencies = useAsync(() => api.currencies(), []);
+  const me = useAsync(() => api.me(), []);
   const q = useAsync(() => api.listExpenseRequests(), []);
 
   const [title, setTitle] = useState('');
@@ -23,15 +25,21 @@ export default function ExpenseRequestScreen() {
   const [items, setItems] = useState<Item[]>([{ name: '', amount: '' }]);
   const [supplier, setSupplier] = useState('');
   const [settleId, setSettleId] = useState('');
+  const [currency, setCurrency] = useState('TWD');
   const [description, setDescription] = useState('');
   const [receipts, setReceipts] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const myId = me.data?.id != null ? String(me.data.id) : '';
+  // 核銷人預設自己（還沒選過就帶入）
+  useEffect(() => { if (myId) setSettleId((s) => s || myId); }, [myId]);
+
   const accOptions: [string, string][] = (accounts.data ?? []).map((a): [string, string] => [String(a.code ?? ''), String(a.name ?? '')]).filter(([v]) => v);
-  const empOptions: [string, string][] = (emps.data ?? []).map((e): [string, string] => [String(e.id), `${e.name}${e.dept ? ` · ${e.dept}` : ''}`]);
+  const empOptions: [string, string][] = (emps.data ?? []).map((e): [string, string] => [String(e.id), `${e.name}${e.dept ? ` · ${e.dept}` : ''}${String(e.id) === myId ? '（我）' : ''}`]);
+  const curOptions: [string, string][] = (currencies.data ?? []).map((c): [string, string] => [String(c.code), `${c.code}${c.name ? ` · ${c.name}` : ''}`]);
   const total = useMemo(() => items.reduce((s, it) => s + (Number(it.amount) || 0), 0), [items]);
 
-  const reset = () => { setTitle(''); setAccountCode(''); setItems([{ name: '', amount: '' }]); setSupplier(''); setSettleId(''); setDescription(''); setReceipts([]); };
+  const reset = () => { setTitle(''); setAccountCode(''); setItems([{ name: '', amount: '' }]); setSupplier(''); setSettleId(myId); setCurrency('TWD'); setDescription(''); setReceipts([]); };
   const setItem = (i: number, k: keyof Item, v: string) => setItems((arr) => arr.map((it, k2) => k2 === i ? { ...it, [k]: k === 'amount' ? v.replace(/[^0-9]/g, '') : v } : it));
 
   const addReceipt = async (cam: boolean) => {
@@ -56,7 +64,7 @@ export default function ExpenseRequestScreen() {
     setBusy(true);
     const payload = {
       is_expense: true, account_code: accountCode, account_name: accName, title: title.trim(),
-      description: description.trim() || null, estimated_amount: total, currency: 'TWD',
+      description: description.trim() || null, estimated_amount: total, currency,
       supplier: supplier.trim() || null, items: validItems, settle_assignee_id: Number(settleId),
       settle_department_id: null, settle_store_id: null,
     };
@@ -82,10 +90,18 @@ export default function ExpenseRequestScreen() {
           <Text style={styles.label}>標題</Text>
           <TextInput value={title} onChangeText={setTitle} placeholder="例：門市設備採購" placeholderTextColor={C.textMuted} style={styles.input} />
 
-          <Text style={[styles.label, { marginTop: 12 }]}>會計科目</Text>
-          {accounts.loading ? <Text style={styles.muted}>載入科目…</Text> : (
-            <SheetSelect options={accOptions} value={accountCode} placeholder="選擇會計科目" onChange={setAccountCode} />
-          )}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>會計科目</Text>
+              {accounts.loading ? <Text style={styles.muted}>載入科目…</Text> : (
+                <SheetSelect options={accOptions} value={accountCode} placeholder="選擇會計科目" searchable onChange={setAccountCode} />
+              )}
+            </View>
+            <View style={{ width: 120 }}>
+              <Text style={styles.label}>幣別</Text>
+              <SheetSelect options={curOptions.length ? curOptions : [['TWD', 'TWD']]} value={currency} onChange={setCurrency} />
+            </View>
+          </View>
 
           <Text style={[styles.label, { marginTop: 12 }]}>品項明細</Text>
           {items.map((it, i) => (
@@ -105,9 +121,9 @@ export default function ExpenseRequestScreen() {
           <Text style={[styles.label, { marginTop: 12 }]}>供應商（選填）</Text>
           <TextInput value={supplier} onChangeText={setSupplier} placeholder="廠商名稱" placeholderTextColor={C.textMuted} style={styles.input} />
 
-          <Text style={[styles.label, { marginTop: 12 }]}>核銷人 *</Text>
+          <Text style={[styles.label, { marginTop: 12 }]}>核銷人 *（預設自己，可改）</Text>
           {emps.loading ? <Text style={styles.muted}>載入員工…</Text> : (
-            <SheetSelect options={empOptions} value={settleId} placeholder="指定核銷人" onChange={setSettleId} />
+            <SheetSelect options={empOptions} value={settleId} placeholder="指定核銷人" searchable onChange={setSettleId} />
           )}
 
           <Text style={[styles.label, { marginTop: 12 }]}>說明（選填）</Text>
