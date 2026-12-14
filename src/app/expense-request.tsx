@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -14,6 +15,7 @@ type Item = { name: string; amount: string };
 
 export default function ExpenseRequestScreen() {
   const api = useApi();
+  const router = useRouter();
   const accounts = useAsync(() => api.expenseAccounts(), []);
   const emps = useAsync(() => api.listEmployees(), []);
   const currencies = useAsync(() => api.currencies(), []);
@@ -78,6 +80,11 @@ export default function ExpenseRequestScreen() {
   };
 
   const list = [...(q.data ?? [])].sort((a, b) => Number(b.id) - Number(a.id));
+  // 待我核銷：指定我核銷、還沒填實際、已核准/核銷已退回
+  const settleItems = list.filter((r) => String(r.settle_assignee_id) === myId && r.actual_amount == null
+    && (String(r.status).includes('已核准') || String(r.status).includes('核銷已退回')));
+  // 我的費用申請（我送的）
+  const myItems = list.filter((r) => String(r.employee_id) === myId);
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: NAV_SPACE }}>
@@ -149,13 +156,38 @@ export default function ExpenseRequestScreen() {
           <PillButton label={busy ? '送出中…' : '送出申請'} expand busy={busy} onPress={submit} />
         </SoftCard>
 
+        {/* 待我核銷（別人送、指定我核銷的，或我自己送要核銷的）*/}
+        {settleItems.length > 0 ? (
+          <>
+            <View style={{ height: 8 }} />
+            <Eyebrow color={C.orange}>待我核銷（{settleItems.length}）</Eyebrow>
+            <View style={{ height: 8 }} />
+            {settleItems.map((r) => (
+              <Pressable key={`s${r.id}`} onPress={() => router.push(`/expense-settle/${r.id}` as any)}>
+                <SoftCard colors={C.plainCard}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={styles.cat} numberOfLines={1}>{String(r.title ?? '—')}</Text>
+                    <View style={{ flex: 1 }} />
+                    <StatusChip label={String(r.status ?? '待核銷')} color={C.orange} />
+                  </View>
+                  <Text style={styles.meta}>
+                    {[r.employee ? `申請人 ${r.employee}` : null, r.account_name,
+                      r.estimated_amount != null ? `預估 $${Number(r.estimated_amount).toLocaleString()}` : null].filter(Boolean).join('　·　')}
+                  </Text>
+                  <Text style={styles.settleHint}>點擊填寫核銷 →</Text>
+                </SoftCard>
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+
         <View style={{ height: 8 }} />
         <Eyebrow>我的費用申請</Eyebrow>
         <View style={{ height: 8 }} />
-        {q.loading ? <Loading /> : list.length === 0 ? (
+        {q.loading ? <Loading /> : myItems.length === 0 ? (
           <EmptyState title="還沒有費用申請" hint="用上面的表單送出第一筆" />
         ) : (
-          list.map((r) => {
+          myItems.map((r) => {
             const status = String(r.status ?? '申請中');
             return (
               <SoftCard key={String(r.id)} colors={C.plainCard}>
@@ -205,6 +237,7 @@ const styles = StyleSheet.create({
   thumbX: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' },
   addReceipt: { width: 60, height: 60, borderRadius: 10, borderWidth: 1, borderColor: C.accent, borderStyle: 'dashed', backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center' },
   cat: { fontSize: 15.5, fontWeight: '800', color: C.text, maxWidth: 220 },
+  settleHint: { fontSize: 12.5, fontWeight: '700', color: C.orange, marginTop: 8 },
   meta: { fontSize: 12.5, color: C.textMuted, marginTop: 8, lineHeight: 18 },
   rejectBox: { marginTop: 10, backgroundColor: C.dangerDim, borderRadius: 10, padding: 10 },
   rejectText: { fontSize: 13, color: C.danger, lineHeight: 19 },

@@ -641,6 +641,16 @@ export class Api {
     return error ? ((error as any).message ?? '重送失敗') : null;
   }
 
+  /** 核銷：核銷人填實際金額結案。liff_settle_expense_request(p_id, {actual_amount, notes})。 */
+  async settleExpenseRequest(id: number, actualAmount: number, notes: string | null): Promise<string | null> {
+    const { data, error } = await this.rpc('liff_settle_expense_request', {
+      p_id: id, p_payload: { actual_amount: actualAmount, notes },
+    });
+    if (error) return (error as any).message ?? '核銷失敗';
+    if (data && typeof data === 'object' && (data as any).ok === false) return String((data as any).error ?? '核銷失敗');
+    return null;
+  }
+
   // ── 教育訓練 ────────────────────────────────────────────────────────
   async trainingCourses(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_training_courses');
