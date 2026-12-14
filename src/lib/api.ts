@@ -595,6 +595,46 @@ export class Api {
     return null;
   }
 
+  // ── 費用申請（非經常性・兩階段：申請→核准→核銷）─────────────────────
+  /** 送出費用申請。payload: {is_expense,account_code,account_name,title,description,
+   *  estimated_amount,currency,supplier,items,settle_assignee_id}。回 {id, auto_approved, error}。 */
+  async insertExpenseRequest(payload: Row): Promise<{ id: number | null; autoApproved: boolean; error: string | null }> {
+    const { data, error } = await this.rpc('liff_insert_expense_request', { p_payload: payload, p_binding_id: null });
+    if (error) return { id: null, autoApproved: false, error: (error as any).message ?? '送出失敗' };
+    const d = data as any;
+    if (d && typeof d === 'object' && d.error) return { id: null, autoApproved: false, error: String(d.error) };
+    return { id: d && typeof d === 'object' ? Number(d.id) || null : null, autoApproved: !!(d && d.auto_approved), error: null };
+  }
+
+  /** 我的費用申請。liff_list_expense_requests。 */
+  async listExpenseRequests(): Promise<Row[]> {
+    return rows(await (await this.rpc('liff_list_expense_requests')).data);
+  }
+
+  /** 上傳費用申請附件到 storage(attachments) → liff_insert_expense_request_attachment。 */
+  async uploadExpenseRequestFiles(requestId: number, files: Attachment[], stage = 'request'): Promise<void> {
+    if (!files.length || !requestId) return;
+    for (const f of files) {
+      const ext = (f.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
+      const path = `expense-requests/${requestId}/${stage}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const bytes = b64ToBytes(f.base64);
+      const { error } = await supabase.storage.from('attachments').upload(path, bytes, {
+        cacheControl: '3600', upsert: true, contentType: f.mime || 'image/jpeg',
+      });
+      if (!error) {
+        await this.rpc('liff_insert_expense_request_attachment', {
+          p_payload: { request_id: requestId, file_name: f.name, storage_path: path, file_size: bytes.length, file_type: f.mime || 'image/jpeg', stage },
+        });
+      }
+    }
+  }
+
+  /** 費用申請駁回後重送。 */
+  async resubmitExpenseRequest(id: number): Promise<string | null> {
+    const { error } = await this.rpc('liff_resubmit_request', { p_type: 'expense_request', p_id: id, p_changes: null });
+    return error ? ((error as any).message ?? '重送失敗') : null;
+  }
+
   // ── 教育訓練 ────────────────────────────────────────────────────────
   async trainingCourses(): Promise<Row[]> {
     const { data } = await this.rpc('liff_list_training_courses');
