@@ -210,7 +210,7 @@ export default function LoginScreen() {
       keyboardShouldPersistTaps="handled">
       <View style={styles.brandBox}>
         <View style={styles.badge}><Ionicons name={binding ? 'link' : 'id-card'} size={34} color={C.accent} /></View>
-        <Text style={styles.title}>SME Ops</Text>
+        <Text style={styles.title}>01hr</Text>
         <Text style={styles.subtitle}>{binding ? t('綁定員工資料') : t('員工行動工作站')}</Text>
       </View>
 

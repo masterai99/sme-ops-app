@@ -125,8 +125,8 @@ export default function HomeScreen() {
 
       {/* 品牌 */}
       <View style={styles.brandFoot}>
-        <View style={styles.brandMark}><Text style={styles.brandMarkText}>S</Text></View>
-        <Text style={styles.brandText}>SME OPS</Text>
+        <Image source={require('@/assets/images/icon.png')} style={styles.brandMark} />
+        <Text style={styles.brandText}>01hr</Text>
       </View>
     </ScrollView>
   );
@@ -214,7 +214,6 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 11, fontWeight: '700', color: C.text, textAlign: 'center', letterSpacing: 0.3 },
 
   brandFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingTop: 20, borderTopWidth: 1, borderTopColor: C.border },
-  brandMark: { width: 22, height: 22, borderRadius: 7, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  brandMarkText: { fontSize: 10, fontWeight: '800', color: C.white },
+  brandMark: { width: 22, height: 22, borderRadius: 6 },
   brandText: { fontSize: 11, color: C.textMuted, fontWeight: '600' },
 });
