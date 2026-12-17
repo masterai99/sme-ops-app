@@ -9,13 +9,14 @@ App 新增蒐集項目時，這份與 `assets/legal/privacy-policy.json` 要一�
 | 主畫面名稱 | 01hr（app.json `name`） |
 | Bundle ID / 套件名稱 | `com.smeops.hr` |
 | App Store Connect App ID | 6844444532 |
-| 隱私權政策網址 | `https://masterai.tw/01hr/privacy.html` |
-| 刪除帳號網址（Google 必填） | `https://masterai.tw/01hr/delete-account.html` |
-| 支援網址（Apple 必填） | `https://masterai.tw/01hr/support.html` |
+| 隱私權政策網址 | `https://01hr.findyourlight.tw/privacy.html` |
+| 刪除帳號網址（Google 必填） | `https://01hr.findyourlight.tw/delete-account.html` |
+| 支援網址（Apple 必填） | `https://01hr.findyourlight.tw/support.html` |
+| 使用條款（Apple EULA 欄） | `https://01hr.findyourlight.tw/terms.html` |
 | 聯絡信箱 | 01hr@masterai.tw |
 | 發行方式 | Apple：**Unlisted**（審核通過後向 Apple 申請）；Google Play 沒有 unlisted，見最後一節 |
 
-網頁由 `node scripts/build-privacy-html.mjs` 產生在 `docs/01hr/`，上傳到 masterai.tw 的 `/01hr/` 目錄。送審前還要：審核用示範帳號。
+網頁由 `node scripts/build-privacy-html.mjs` 產生在 `docs/01hr/`，上傳到 01hr.findyourlight.tw 根目錄（Namecheap：~/01hr.findyourlight.tw）。送審前還要：審核用示範帳號。
 
 ---
 

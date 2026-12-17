@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +13,8 @@ import { C } from '@/lib/theme';
 
 // LINE 品牌綠 —— 第三方登入鈕用品牌色是慣例，讓人一眼認出「這是 LINE 登入」。
 const LINE_GREEN = '#06C755';
+
+const TERMS_URL = 'https://01hr.findyourlight.tw/terms.html';
 
 type Candidate = { id: number; name: string; name_en?: string | null; store?: string | null };
 
@@ -30,6 +33,11 @@ export default function LoginScreen() {
   const [detail, setDetail] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [manualId, setManualId] = useState('');
+
+  // Email 登入（目前只給商店審核用的示範帳號；一般員工用 LINE）
+  const [showEmail, setShowEmail] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   // 綁定模式：拿到 LINE 身分但還沒綁員工時進入
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -96,6 +104,32 @@ export default function LoginScreen() {
         case 'ok':
           await enter(r.userId, r.displayName);
           return;
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const onEmailSignIn = async () => {
+    if (!email.trim() || !password || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    setDetail(null);
+    try {
+      const id = await Api.emailLogin(email, password);
+      if (!id) {
+        setError(t('Email 或密碼不正確'));
+        return;
+      }
+      await enter(id);
+    } catch (e) {
+      if (String(e).includes('LOGIN_LOCKED')) {
+        setError(t('密碼錯誤次數太多，請 15 分鐘後再試'));
+      } else {
+        setError(t('無法登入，請確認網路連線後再試'));
+        setDetail(String(e));
       }
     } finally {
       busyRef.current = false;
@@ -252,9 +286,52 @@ export default function LoginScreen() {
           </Pressable>
 
           <Text style={styles.hint}>{t('用你平常收公司通知的那個 LINE 帳號登入即可，不需要另外註冊。')}</Text>
-          <Text style={styles.privacyLink} onPress={() => router.push('/privacy')}>{t('隱私權政策')}</Text>
+          <View style={styles.legalRow}>
+            <Text style={styles.privacyLink} onPress={() => router.push('/privacy')}>{t('隱私權政策')}</Text>
+            <Text style={styles.privacyLink} onPress={() => WebBrowser.openBrowserAsync(TERMS_URL)}>{t('使用條款')}</Text>
+          </View>
 
           {error ? <ErrorBox message={error} detail={detail} show={showDetail} onToggle={() => setShowDetail((v) => !v)} /> : null}
+
+          {showEmail ? (
+            <View style={styles.devBox}>
+              <View style={styles.divider} />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Email"
+                placeholderTextColor={C.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="username"
+                style={styles.input}
+              />
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder={t('密碼')}
+                placeholderTextColor={C.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                textContentType="password"
+                onSubmitEditing={onEmailSignIn}
+                style={[styles.input, { marginTop: 10 }]}
+              />
+              <Pressable
+                onPress={onEmailSignIn}
+                disabled={busy}
+                style={({ pressed }) => [styles.primaryBtn, { opacity: busy ? 0.7 : pressed ? 0.9 : 1 }]}>
+                {busy ? <ActivityIndicator color={C.white} /> : <Text style={styles.primaryBtnText}>{t('登入')}</Text>}
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => setShowEmail(true)} hitSlop={8} style={{ marginTop: 28, alignItems: 'center' }}>
+              <Text style={styles.emailLink}>{t('使用 Email 登入')}</Text>
+            </Pressable>
+          )}
 
           {__DEV__ ? (
             <View style={styles.devBox}>
@@ -308,7 +385,9 @@ const styles = StyleSheet.create({
   lineBtn: { height: 54, borderRadius: 14, backgroundColor: LINE_GREEN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   lineBtnText: { fontSize: 18, fontWeight: '800', color: '#fff' },
   hint: { fontSize: 13, color: C.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 20 },
+  legalRow: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
   privacyLink: { fontSize: 13, color: C.accent, textAlign: 'center', marginTop: 10, textDecorationLine: 'underline' },
+  emailLink: { fontSize: 14, color: C.textSecondary, fontWeight: '600' },
   bindHint: { fontSize: 14, color: C.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 21 },
   orgChecking: { fontSize: 12.5, color: C.textMuted, marginTop: 7, marginLeft: 4 },
   orgFound: { fontSize: 13, color: C.green, fontWeight: '700', marginTop: 7, marginLeft: 4 },

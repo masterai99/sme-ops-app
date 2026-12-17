@@ -127,4 +127,12 @@ export const expoAuthStrings: StringTable = {
     'บัญชี LINE นี้ถูกลบแล้วและผูกใหม่ไม่ได้ หากต้องการกู้คืน โปรดติดต่อฝ่ายบุคคล',
   ],
   '隱私權政策': ['Privacy Policy', 'Chính sách quyền riêng tư', 'นโยบายความเป็นส่วนตัว'],
+  '使用條款': ['Terms of Use', 'Điều khoản sử dụng', 'ข้อกำหนดการใช้งาน'],
+  // ── Email 登入（商店審核用示範帳號） ──
+  '使用 Email 登入': ['Sign in with email', 'Đăng nhập bằng email', 'เข้าสู่ระบบด้วยอีเมล'],
+  '密碼': ['Password', 'Mật khẩu', 'รหัสผ่าน'],
+  '登入': ['Sign in', 'Đăng nhập', 'เข้าสู่ระบบ'],
+  'Email 或密碼不正確': ['Incorrect email or password', 'Email hoặc mật khẩu không đúng', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'],
+  '密碼錯誤次數太多，請 15 分鐘後再試': ['Too many failed attempts. Try again in 15 minutes.', 'Sai mật khẩu quá nhiều lần, vui lòng thử lại sau 15 phút', 'ใส่รหัสผ่านผิดหลายครั้งเกินไป โปรดลองอีกครั้งใน 15 นาที'],
+  '無法登入，請確認網路連線後再試': ["Couldn't sign in. Check your connection and try again.", 'Không thể đăng nhập, vui lòng kiểm tra kết nối mạng và thử lại', 'เข้าสู่ระบบไม่ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง'],
 };

@@ -1,0 +1,92 @@
+{
+  "_comment": "使用條款全文（網頁版 docs/01hr/terms.html 由 scripts/build-privacy-html.mjs 產生）。{operator}、{email} 取自 privacy-policy.json。正式上線前請法務看過。",
+  "version": "2026-12-17",
+  "zh": {
+    "title": "01hr 使用條款",
+    "updated": "最後更新：2026 年 12 月 17 日",
+    "intro": "歡迎使用 01hr（以下稱「本 App」）。本 App 由 {operator}（以下稱「我們」）提供。你下載、登入或使用本 App，即表示你同意本條款；不同意的話請勿使用。",
+    "sections": [
+      { "h": "1. 服務內容", "p": [
+        "本 App 是企業人事系統的員工端工具，提供打卡、請假與各類申請、簽核、班表、薪資單、公司文件與福利等功能。實際可用的功能由你的雇主開通與設定。"
+      ] },
+      { "h": "2. 使用資格與帳號", "p": [
+        "本 App 只供採用本系統的公司之員工使用，你的雇主必須先為你建立員工資料。",
+        "你須以本人的 LINE 帳號（或我們提供的其他登入方式）登入並完成綁定。請妥善保管你的登入方式，不得讓他人以你的身分使用；發現帳號遭冒用請立即通知你公司的人資與我們。"
+      ] },
+      { "h": "3. 使用規範", "p": [
+        "你同意不會：偽造或竄改打卡位置（例如使用模擬定位）、代他人打卡或送出申請；以本 App 傳送不實資料；嘗試存取不屬於你的資料；干擾、逆向工程或攻擊本 App 及其伺服器；或以違反法令的方式使用本 App。",
+        "違反上述規範時，你的雇主可依其工作規則處理，我們也可以暫停或終止你的使用權。"
+      ] },
+      { "h": "4. 你的雇主與我們的角色", "p": [
+        "出勤、請假、班表、薪資等資料由你的雇主建立與維護，並由雇主決定准駁。本 App 顯示的薪資單、假期餘額等內容以雇主提供的資料為準；有疑義請先洽你公司的人資。",
+        "你與雇主之間的勞動關係、薪資與爭議，由你與雇主依法處理，我們不是勞動契約的一方。"
+      ] },
+      { "h": "5. 個人資料", "p": [
+        "我們如何處理你的個人資料，請見《隱私權政策》（privacy.html）。"
+      ] },
+      { "h": "6. 智慧財產權", "p": [
+        "本 App 的軟體、介面設計、商標與內容屬於我們或授權人所有。我們授予你個人、非專屬、不可轉讓的權利，在你的裝置上使用本 App；除此之外的權利均保留。"
+      ] },
+      { "h": "7. 服務變更、中斷與免責", "p": [
+        "我們會盡力維持服務穩定，但可能因維護、系統更新、第三方服務（如 LINE、雲端主機、電信網路）或不可抗力而暫停或中斷。",
+        "本 App 依「現狀」提供。在法律允許的範圍內，我們不保證服務完全無誤或不中斷；對於因使用或無法使用本 App 所生的間接、附帶或衍生損害，我們不負賠償責任。依法不得排除的責任不在此限。"
+      ] },
+      { "h": "8. 終止與刪除帳號", "p": [
+        "你可以隨時在 App 內「更多 → 刪除帳號」停止使用（說明見 delete-account.html）。你離職或雇主停止使用本系統時，你的使用權也會隨之終止。"
+      ] },
+      { "h": "9. 條款修改", "p": [
+        "我們可能修改本條款，修改後會更新本頁的日期；重大變更會在 App 內另行通知。修改後你繼續使用本 App，即視為同意修改後的條款。"
+      ] },
+      { "h": "10. 準據法與管轄", "p": [
+        "本條款以中華民國法律為準據法。因本條款所生的爭議，以臺灣臺北地方法院為第一審管轄法院，但法律另有專屬管轄規定者從其規定。"
+      ] },
+      { "h": "11. 聯絡我們", "p": [
+        "對本條款有任何問題，請聯絡 {operator}：{email}。"
+      ] }
+    ]
+  },
+  "en": {
+    "title": "01hr Terms of Use",
+    "updated": "Last updated: December 17, 2026",
+    "intro": "Welcome to 01hr (the \"App\"). The App is provided by {operator} (\"we\", \"us\"). By downloading, signing in to or using the App, you agree to these terms. If you do not agree, please do not use the App.",
+    "sections": [
+      { "h": "1. The service", "p": [
+        "The App is the employee side of a company HR system. It offers clocking in and out, leave and other requests, approvals, schedules, payslips, company documents and benefits. Which features you can use is set up by your employer."
+      ] },
+      { "h": "2. Eligibility and your account", "p": [
+        "The App is only for employees of companies that use this system, and your employer must create your employee record first.",
+        "You must sign in with your own LINE account (or another sign-in method we provide) and link it to your record. Keep your sign-in secure and do not let anyone else use the App as you. If you think your account is being misused, tell your company's HR team and us right away."
+      ] },
+      { "h": "3. Acceptable use", "p": [
+        "You agree not to: fake or alter your clock-in location (for example with a location spoofing app), clock in or submit requests for someone else, submit false information, try to access data that is not yours, interfere with, reverse engineer or attack the App or its servers, or use the App in any unlawful way.",
+        "If you break these rules, your employer may act under its work rules, and we may suspend or end your access."
+      ] },
+      { "h": "4. Your employer's role and ours", "p": [
+        "Your attendance, leave, schedule and pay data is created and maintained by your employer, who also approves or rejects your requests. Payslips, leave balances and similar information in the App reflect the data your employer provides. If something looks wrong, contact your company's HR team first.",
+        "Your employment, pay and any related disputes are between you and your employer under applicable law. We are not a party to your employment contract."
+      ] },
+      { "h": "5. Personal data", "p": [
+        "How we handle your personal data is described in our Privacy Policy (privacy.html)."
+      ] },
+      { "h": "6. Intellectual property", "p": [
+        "The App's software, design, trademarks and content belong to us or our licensors. We grant you a personal, non-exclusive, non-transferable right to use the App on your devices. All other rights are reserved."
+      ] },
+      { "h": "7. Changes, interruptions and disclaimer", "p": [
+        "We work to keep the service available, but it may be paused or interrupted for maintenance, updates, third-party services (such as LINE, cloud hosting or mobile networks) or events beyond our control.",
+        "The App is provided \"as is\". To the extent permitted by law, we do not guarantee that the service will be error-free or uninterrupted, and we are not liable for indirect, incidental or consequential damages arising from using or being unable to use the App. This does not limit any liability that cannot be excluded by law."
+      ] },
+      { "h": "8. Ending use and deleting your account", "p": [
+        "You can stop using the App at any time by going to More → Delete account in the App (see delete-account.html). Your access also ends when you leave your employer or your employer stops using the system."
+      ] },
+      { "h": "9. Changes to these terms", "p": [
+        "We may update these terms and will change the date on this page when we do. We will notify you in the App of significant changes. If you keep using the App after a change, you accept the updated terms."
+      ] },
+      { "h": "10. Governing law", "p": [
+        "These terms are governed by the laws of the Republic of China (Taiwan). The Taiwan Taipei District Court has jurisdiction as the court of first instance for any dispute, unless the law requires otherwise."
+      ] },
+      { "h": "11. Contact", "p": [
+        "If you have any questions about these terms, contact {operator}: {email}."
+      ] }
+    ]
+  }
+}

@@ -1,8 +1,9 @@
 // 由 assets/legal/privacy-policy.json 產生網頁版，放在 docs/01hr/，整個資料夾上傳到
-// https://masterai.tw/01hr/：
+// https://01hr.findyourlight.tw/：
 //   privacy.html         隱私權政策（App Store／Google Play 上架要填的公開網址）
 //   delete-account.html  刪除帳號說明（Google Play「帳號刪除」要求的網頁）
 //   support.html         支援頁（App Store「支援網址」必填）
+//   terms.html           使用條款（assets/legal/terms.json）
 //
 //   node scripts/build-privacy-html.mjs
 //
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const policy = JSON.parse(fs.readFileSync(path.join(root, 'assets/legal/privacy-policy.json'), 'utf8'));
+const terms = JSON.parse(fs.readFileSync(path.join(root, 'assets/legal/terms.json'), 'utf8'));
 
 const NL = '\n';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -22,8 +24,8 @@ const htmlLang = (lang) => (lang === 'zh' ? 'zh-Hant-TW' : 'en');
 const sectionsHtml = (secs, lang) =>
   secs.map((s) => [`  <h2>${esc(s.h)}</h2>`, ...s.p.map((p) => `  <p>${fill(p, lang)}</p>`)].join(NL)).join(NL);
 
-const policySection = (lang) => {
-  const d = policy[lang];
+const policySection = (lang, doc = policy) => {
+  const d = doc[lang];
   return [
     `<section id="${lang}" lang="${htmlLang(lang)}">`,
     `  <h1>${esc(d.title)}</h1>`,
@@ -65,7 +67,7 @@ const page = (title, body) => `<!DOCTYPE html>
 </style>
 </head>
 <body>
-<nav><a href="#zh">中文</a><a href="#en">English</a><span class="links"><a href="support.html">支援 Support</a><a href="privacy.html">隱私 Privacy</a><a href="delete-account.html">刪除帳號 Delete account</a></span></nav>
+<nav><a href="#zh">中文</a><a href="#en">English</a><span class="links"><a href="support.html">支援 Support</a><a href="privacy.html">隱私 Privacy</a><a href="terms.html">條款 Terms</a><a href="delete-account.html">刪除帳號 Delete account</a></span></nav>
 ${body}
 </body>
 </html>
@@ -119,4 +121,5 @@ const write = (name, title, body) => fs.writeFileSync(path.join(out, name), page
 write('privacy.html', '01hr 隱私權政策 · Privacy Policy', policySection('zh') + NL + policySection('en'));
 write('delete-account.html', '01hr 刪除帳號 · Delete account', deletionSection('zh') + NL + deletionSection('en'));
 write('support.html', '01hr 支援 · Support', supportSection('zh') + NL + supportSection('en'));
-console.log('docs/01hr/{privacy,delete-account,support}.html written (policy version ' + policy.version + ')');
+write('terms.html', '01hr 使用條款 · Terms of Use', policySection('zh', terms) + NL + policySection('en', terms));
+console.log('docs/01hr/{privacy,delete-account,support,terms}.html written (policy ' + policy.version + ', terms ' + terms.version + ')');

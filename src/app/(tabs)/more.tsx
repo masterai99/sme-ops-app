@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -133,6 +134,9 @@ export default function MoreScreen() {
 
         <Pressable style={styles.delete} onPress={() => router.push('/privacy')}>
           <Text style={styles.deleteText}>{t('隱私權政策')}</Text>
+        </Pressable>
+        <Pressable style={styles.delete} onPress={() => WebBrowser.openBrowserAsync('https://01hr.findyourlight.tw/terms.html')}>
+          <Text style={styles.deleteText}>{t('使用條款')}</Text>
         </Pressable>
         <Pressable style={styles.delete} onPress={confirmDelete} disabled={deleting}>
           <Text style={styles.deleteText}>{deleting ? t('刪除中…') : t('刪除帳號')}</Text>

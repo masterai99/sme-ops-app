@@ -72,6 +72,15 @@ export class Api {
     return { ok: !!d?.ok, name: d?.name };
   }
 
+  /** Email／密碼登入（商店審核用示範帳號）。成功回一個合成的 line_user_id，之後跟 LINE 登入一樣用；
+   *  帳密錯回 null；連錯 10 次丟 LOGIN_LOCKED。不走 this.rpc（還沒有身分）。
+   *  後端見 migration 20261217100000_app_email_login。 */
+  static async emailLogin(email: string, password: string): Promise<string | null> {
+    const { data, error } = await supabase.rpc('app_email_login', { p_email: email.trim(), p_password: password });
+    if (error) throw new Error(error.message);
+    return typeof data === 'string' && data ? data : null;
+  }
+
   /** 刪除帳號（封存）：把這個 LINE 帳號的登入綁定搬到封存表，之後 App／LIFF 都登不進來，
    *  也不能自己重新綁定（要人資恢復）。人事、出勤、薪資紀錄依法保留，不刪。
    *  回 true = 已封存。後端見 migration 20261209100000_app_archive_line_account。 */
