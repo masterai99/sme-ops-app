@@ -49,3 +49,7 @@ service-account*.json
 
 # EAS local iOS signing (secrets live in ../sme-ops-ios-credentials)
 credentials.json
+
+# Firebase 設定檔：本機用；EAS build 走 file 環境變數 GOOGLE_SERVICES_JSON / GOOGLE_SERVICE_INFO_PLIST
+google-services.json
+GoogleService-Info.plist
